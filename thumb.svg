@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+
+  <defs>
+    <style type="text/css"><![CDATA[
+      .camp   { fill: #E6E6E6; stroke: #000; stroke-width: 3; }
+      .voter  { fill: #666; stroke: none; }
+      .white  { fill: #FFF; stroke: #000; stroke-width: 3; }
+      .dark   { fill: #666; stroke: #000; stroke-width: 3; }
+      .hatch  { fill: url(#diagonalStripes); stroke: #000; stroke-width: 3; }
+      .ghost  { fill: #FFF; stroke: #000; stroke-width: 3; stroke-dasharray: 9,7; }
+      .arrow  { fill: none; stroke: #000; stroke-width: 3; marker-end: url(#arrowhead); }
+    ]]></style>
+
+    <!-- Diagonal stripe pattern on an opaque light-gray ground -->
+    <pattern id="diagonalStripes" width="8" height="8"
+             patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#CCC" stroke="none"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#333" stroke-width="3"/>
+    </pattern>
+
+    <!-- Arrowhead: the tip sits 4px past the end of the line it closes -->
+    <marker id="arrowhead" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="10"
+            refX="10" refY="5" orient="auto">
+      <polygon points="0 0, 14 5, 0 10" fill="#000"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="100%" height="100%" fill="#FFF"/>
+
+  <!-- ======================================================== -->
+  <!-- VOTER CAMPS: two overlapping camps on the map of views   -->
+  <!-- ======================================================== -->
+  <g id="camps">
+    <ellipse class="camp" cx="170" cy="160" rx="125" ry="82"/>
+    <ellipse class="camp" cx="320" cy="160" rx="105" ry="70"/>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- VOTERS: small dots; a group far from every party (right)  -->
+  <!-- ======================================================== -->
+  <g id="voters">
+    <circle class="voter" cx="80" cy="150" r="4"/>
+    <circle class="voter" cx="110" cy="200" r="4"/>
+    <circle class="voter" cx="190" cy="215" r="4"/>
+    <circle class="voter" cx="230" cy="125" r="4"/>
+    <circle class="voter" cx="125" cy="110" r="4"/>
+    <circle class="voter" cx="250" cy="200" r="4"/>
+    <circle class="voter" cx="300" cy="120" r="4"/>
+    <circle class="voter" cx="290" cy="205" r="4"/>
+    <circle class="voter" cx="358" cy="126" r="4"/>
+    <circle class="voter" cx="428" cy="132" r="4"/>
+    <circle class="voter" cx="432" cy="182" r="4"/>
+    <circle class="voter" cx="362" cy="194" r="4"/>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- PARTIES: dark = large old party, white = small party      -->
+  <!-- ======================================================== -->
+  <g id="parties">
+    <circle class="dark" cx="150" cy="150" r="22"/>
+    <circle class="white" cx="290" cy="165" r="16"/>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- A PARTY THAT DIED (dashed) AND THE NEW ONE (hatched)       -->
+  <!-- ======================================================== -->
+  <g id="replacement">
+    <circle class="ghost" cx="215" cy="60" r="18"/>
+    <path class="arrow" d="M 235,52 Q 330,20 380,132"/>
+    <circle class="hatch" cx="392" cy="158" r="22"/>
+  </g>
+
+</svg>

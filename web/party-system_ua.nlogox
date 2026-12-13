@@ -1,0 +1,1707 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+  <code><![CDATA[; Party system, version A (base); web version 1.1.0 (2026-12-13)
+; Rewritten and extended from Mustillo (2026), "Party Competition with Costly
+; Voting", MIT License, Copyright (c) 2026 Thomas Mustillo.
+; Party fitness, death, birth and leader valence follow Laver and Sergenti
+; (2012), chapters 6 and 9. See the Info tab for credits and the license.
+
+breed [ parties party ]
+
+globals [
+  ; --- calibration constants, set once in setup-calibration ---
+  policy-unit                ; patches in one policy unit (one standard
+                             ; deviation of the reference voter distribution)
+  total-citizens             ; number of citizens in the whole electorate
+  party-step                 ; distance a hunter or predator moves per tick,
+                             ; in policy units
+  hunter-turn-arc            ; degrees of the arc a punished hunter picks its
+                             ; new heading from, centered on the reverse heading
+  valence-levels             ; possible leader valences, in policy units
+  first-party-radius         ; the first party starts within this distance
+                             ; of the middle of the space, in policy units
+  birth-radius               ; new parties can sprout only within this
+                             ; distance of the voter centroid, in policy units
+  birth-density-scale        ; rescales a location's share of citizens in the
+                             ; birth probability (book code: 1000)
+  minimum-surviving-parties  ; deaths never leave fewer parties than this
+  rule-sets                  ; list of [ mix-name rule-list ] pairs
+  share-tolerance            ; largest allowed rounding error in a sum of
+                             ; vote shares
+  party-size-base            ; view: drawn size of a party with zero valence
+  party-size-per-valence     ; view: added drawn size per unit of valence
+
+  ; --- world state ---
+  centroid-x                 ; mean x position of all citizens
+  centroid-y                 ; mean y position of all citizens
+  electorate-size            ; citizens inside the space (all of them vote)
+  birth-patches              ; locations that may sprout a new party
+  largest-party              ; party with most votes in the latest count
+  election-count             ; number of elections held so far
+  election-held?             ; true on a tick that ended with an election
+  exit-share-pending         ; vote share, at their last election, of parties
+                             ; that died since the last election
+
+  ; --- measures, updated at each election ---
+  enp                        ; effective number of parties
+  largest-share              ; vote share of the largest party
+  type-a-volatility          ; vote share moved by parties entering or leaving
+  type-b-volatility          ; vote share moved among parties present at both
+                             ; elections
+  mean-eccentricity          ; mean party distance from the voter centroid,
+                             ; in policy units
+  voter-misery               ; mean squared distance from citizens to their
+                             ; nearest party, in policy units squared
+  births-this-election       ; parties born at the latest election
+  deaths-this-election       ; parties that died at the latest election
+  death-records              ; list of [ election age rule ], one per death
+]
+
+parties-own [
+  rule                       ; "hunter", "sticker", "aggregator", "predator"
+                             ; or "explorer"
+  valence                    ; leader valence, in policy units
+  votes                      ; citizens voting for the party in the latest count
+  vote-share                 ; share of all citizens in the latest count
+  vote-share-old             ; vote share in the count before the latest one
+  fitness                    ; vote share smoothed over elections
+  age                        ; elections survived
+  new-party?                 ; true until the party's first election
+  share-last-election        ; vote share at the previous election
+  home-x                     ; explorer: x position before polling
+  home-y                     ; explorer: y position before polling
+  home-heading               ; explorer: heading before polling
+  best-x                     ; explorer: x position of the best poll
+  best-y                     ; explorer: y position of the best poll
+  best-share                 ; explorer: vote share of the best poll
+  poll-votes                 ; explorer: votes in the current test poll
+]
+
+patches-own [
+  citizens                   ; number of citizens with this ideal point
+  citizen-share              ; share of all citizens at this location
+  voted-party                ; party giving these citizens the highest utility
+  closest-party              ; party nearest to this location
+  misery                     ; squared distance to the nearest party, smoothed
+                             ; over elections, in policy units squared
+]
+
+; === SETUP ===
+
+to setup
+  clear-all
+  setup-calibration
+  setup-citizens
+  setup-parties
+  count-votes
+  ask parties [
+    set share-last-election vote-share
+    set new-party? false
+  ]
+  set largest-party max-one-of parties [ votes ]
+  set death-records []
+  reset-ticks
+end
+
+to setup-calibration
+  ; --- space ---
+  set policy-unit 10
+  set total-citizens 1000
+  ; --- party movement (Mustillo 2026; Laver and Sergenti 2012, ch. 3) ---
+  set party-step 0.1
+  set hunter-turn-arc 180
+  ; --- leader valence (Laver and Sergenti 2012, ch. 9) ---
+  set valence-levels [ 0.25 0.5 0.75 1 1.25 ]
+  ; --- party birth (Laver and Sergenti 2012, ch. 6) ---
+  set first-party-radius 3
+  set birth-radius 3
+  set birth-density-scale 1000
+  ; --- party death (Laver and Sergenti 2012, ch. 6) ---
+  set minimum-surviving-parties 2
+  ; --- checks and view ---
+  set share-tolerance 1e-9
+  set party-size-base 1
+  set party-size-per-valence 2
+  ; --- rule mixes ---
+  set rule-sets (list
+    (list "п’ять правил (розд. 7–9)"
+      [ "hunter" "sticker" "aggregator" "predator" "explorer" ])
+    (list "мисливець, агрегатор, прилипала (розд. 6)"
+      [ "hunter" "aggregator" "sticker" ])
+    (list "лише мисливці" [ "hunter" ]))
+end
+
+; Citizens form two camps on the x axis, each a bivariate normal density.
+; With camp-offset 0 the two camps add up to a single normal camp.
+to setup-citizens
+  let left-fraction camp-size-ratio / (camp-size-ratio + 1)
+  let spread camp-spread * policy-unit
+  let offset camp-offset * policy-unit
+  ask patches [
+    set citizens total-citizens * (
+      left-fraction * camp-density (pxcor + offset) pycor spread
+      + (1 - left-fraction) * camp-density (pxcor - offset) pycor spread)
+  ]
+  set electorate-size sum [ citizens ] of patches
+  ask patches [ set citizen-share citizens / electorate-size ]
+  set centroid-x sum [ pxcor * citizen-share ] of patches
+  set centroid-y sum [ pycor * citizen-share ] of patches
+  set birth-patches patches with [
+    distancexy centroid-x centroid-y <= birth-radius * policy-unit ]
+  color-citizens
+end
+
+; bivariate normal density at offset (delta-x, delta-y) from a camp center
+to-report camp-density [ delta-x delta-y spread ]
+  report exp (-0.5 * (delta-x ^ 2 + delta-y ^ 2) / spread ^ 2)
+    / (2 * pi * spread ^ 2)
+end
+
+to setup-parties
+  ifelse start-with-one-party? [
+    ; Laver and Sergenti (2012): the system grows from one party
+    create-parties 1 [
+      set heading random-float 360
+      jump random-float (first-party-radius * policy-unit)
+      initialize-party one-of rule-list
+      set fitness 1
+    ]
+  ] [
+    ; Mustillo (2026): a fixed set of parties at random positions
+    create-parties hunters [ set rule "hunter" ]
+    create-parties stickers [ set rule "sticker" ]
+    create-parties aggregators [ set rule "aggregator" ]
+    create-parties predators [ set rule "predator" ]
+    create-parties explorers [ set rule "explorer" ]
+    let starting-count count parties
+    ask parties [
+      place-at-random-position
+      initialize-party rule
+      set fitness 1 / starting-count
+      set vote-share-old 1 / starting-count
+    ]
+  ]
+end
+
+to place-at-random-position  ; party procedure
+  let new-x random-normal 0 policy-unit
+  let new-y random-normal 0 policy-unit
+  while [ abs new-x > max-pxcor or abs new-y > max-pycor ] [
+    set new-x random-normal 0 policy-unit
+    set new-y random-normal 0 policy-unit
+  ]
+  setxy new-x new-y
+end
+
+to initialize-party [ a-rule ]  ; party procedure
+  set rule a-rule
+  set valence one-of valence-levels
+  set age 0
+  set new-party? true
+  set share-last-election 0
+  set vote-share 0
+  set vote-share-old 0
+  style-party
+end
+
+; the rules a new party may draw from
+to-report rule-list
+  report item 1 first filter [ a-set -> first a-set = rule-mix ] rule-sets
+end
+
+; === GO ===
+
+to go
+  set election-held? false
+  run-explorer-polls
+  ask parties [ adapt-position ]
+  update-support
+  if election-due? [ hold-election ]
+  tick
+end
+
+to-report election-due?
+  report (ticks + 1) mod campaign-ticks = 0
+end
+
+; === PARTY POSITIONS ===
+
+to adapt-position  ; party procedure
+  if rule = "hunter" [ hunt ]
+  if rule = "aggregator" [ aggregate ]
+  if rule = "predator" [ predate ]
+  if rule = "explorer" [ explore ]
+  ; a sticker does not move
+end
+
+; keep heading if support rose, else turn back within the arc and move
+to hunt  ; party procedure
+  if vote-share <= vote-share-old [
+    right 180 - hunter-turn-arc / 2 + random-float hunter-turn-arc
+  ]
+  jump party-step * policy-unit
+end
+
+; move to the mean ideal point of the party's own voters
+to aggregate  ; party procedure
+  if votes > 0 [
+    let supporters patches with [ voted-party = myself ]
+    setxy (sum [ citizens * pxcor ] of supporters / votes)
+          (sum [ citizens * pycor ] of supporters / votes)
+  ]
+end
+
+; move toward the largest party
+to predate  ; party procedure
+  if votes < [ votes ] of largest-party [
+    face largest-party
+    jump party-step * policy-unit
+  ]
+end
+
+; go to the best position found in this tick's polls
+to explore  ; party procedure
+  setxy best-x best-y
+  set heading home-heading
+end
+
+; Explorers test random nearby positions in test polls; the polls change
+; nothing but the explorers' memory of their best position.
+to run-explorer-polls
+  let explorer-parties parties with [ rule = "explorer" ]
+  if any? explorer-parties [
+    ask explorer-parties [
+      set home-x xcor
+      set home-y ycor
+      set home-heading heading
+      set best-x xcor
+      set best-y ycor
+      set best-share vote-share
+    ]
+    repeat explorer-polls [
+      ask explorer-parties [
+        set heading random-float 360
+        jump random-float (explore-radius * policy-unit)
+      ]
+      ask explorer-parties [ set poll-votes 0 ]
+      ask patches [
+        let patch-citizens citizens
+        ask max-one-of parties [ utility-for myself ] [
+          set poll-votes poll-votes + patch-citizens
+        ]
+      ]
+      ask explorer-parties [
+        let poll-share poll-votes / electorate-size
+        if poll-share > best-share [
+          set best-x xcor
+          set best-y ycor
+          set best-share poll-share
+        ]
+        setxy home-x home-y
+        set heading home-heading
+      ]
+    ]
+  ]
+end
+
+; === VOTERS ===
+
+to update-support
+  ask parties [ set vote-share-old vote-share ]
+  count-votes
+  set largest-party max-one-of parties [ votes ]
+end
+
+; Each location votes for the party with the highest utility:
+; U = lambda * valence - (1 - lambda) * distance squared (Laver and Sergenti
+; 2012, eq. 9.1). With valence-lambda = 0 this is the nearest party.
+to count-votes
+  ask parties [ set votes 0 ]
+  ask patches [
+    set voted-party max-one-of parties [ utility-for myself ]
+    let patch-citizens citizens
+    ask voted-party [ set votes votes + patch-citizens ]
+  ]
+  ask parties [ set vote-share votes / electorate-size ]
+end
+
+to-report utility-for [ a-patch ]  ; party reporter
+  let policy-distance distance a-patch / policy-unit
+  report valence-lambda * valence
+    - (1 - valence-lambda) * policy-distance * policy-distance
+end
+
+; === ELECTIONS ===
+
+to hold-election
+  set election-count election-count + 1
+  set election-held? true
+  ask parties [
+    set fitness fitness-memory * fitness + (1 - fitness-memory) * vote-share
+    set age age + 1
+  ]
+  measure-election
+  update-misery
+  set births-this-election 0
+  set deaths-this-election 0
+  if party-death? [ remove-unfit-parties ]
+  if party-birth? [ sprout-new-party ]
+  set largest-party max-one-of parties [ votes ]
+  paint-map
+end
+
+; Volatility after Powell and Tucker (2014): type A counts the vote share
+; of parties that entered or left; type B the change among the others.
+; Their sum is the Pedersen index. All measures are shares of the vote.
+to measure-election
+  check-vote-shares
+  let entering sum [ vote-share ] of parties with [ new-party? ]
+  set type-a-volatility (entering + exit-share-pending) / 2
+  set type-b-volatility sum [ abs (vote-share - share-last-election) ] of
+    parties with [ not new-party? ] / 2
+  set exit-share-pending 0
+  ask parties [
+    set share-last-election vote-share
+    set new-party? false
+  ]
+  set enp 1 / sum [ vote-share ^ 2 ] of parties
+  set largest-share max [ vote-share ] of parties
+  set mean-eccentricity mean [
+    distancexy centroid-x centroid-y / policy-unit ] of parties
+  ask patches [ set closest-party min-one-of parties [ distance myself ] ]
+  set voter-misery sum [
+    citizen-share * (distance closest-party / policy-unit) ^ 2 ] of patches
+end
+
+; Laver and Sergenti (2012, eq. 6.2): each location's dissatisfaction is
+; its squared distance to the nearest party, smoothed over elections.
+to update-misery
+  ask patches [
+    set misery misery-memory * misery
+      + (1 - misery-memory) * (distance closest-party / policy-unit) ^ 2
+  ]
+end
+
+; Laver and Sergenti (2012, ch. 6): parties whose fitness is below the
+; survival threshold die, in random order, while more than the minimum
+; number of parties remain.
+to remove-unfit-parties
+  ask parties with [ fitness < survival-threshold ] [
+    if count parties > minimum-surviving-parties [
+      set death-records lput (list election-count age rule) death-records
+      set exit-share-pending exit-share-pending + vote-share
+      set deaths-this-election deaths-this-election + 1
+      die
+    ]
+  ]
+end
+
+; Laver and Sergenti (2012, ch. 6): one random location near the voter
+; centroid may sprout a party, with a probability that rises with the
+; location's dissatisfaction and its share of citizens.
+to sprout-new-party
+  ask one-of birth-patches [
+    let birth-chance birth-beta * misery * citizen-share * birth-density-scale
+    if random-float 1 < birth-chance [
+      sprout-parties 1 [
+        set heading random-float 360
+        initialize-party one-of rule-list
+        set fitness 1 / count parties
+      ]
+      set births-this-election births-this-election + 1
+    ]
+  ]
+end
+
+; === MEASURES ===
+
+to check-vote-shares
+  let share-sum sum [ vote-share ] of parties
+  if abs (share-sum - 1) > share-tolerance [
+    error (word "vote shares sum to " share-sum " at election " election-count)
+  ]
+end
+
+; median age at death of parties that died after a given election
+to-report median-age-at-death-after [ an-election ]
+  let ages map [ a-record -> item 1 a-record ] filter [
+    a-record -> first a-record > an-election ]
+    death-records
+  report ifelse-value empty? ages [ "none" ] [ median ages ]
+end
+
+to-report party-count
+  report count parties
+end
+
+; === VIEW ===
+
+to color-citizens
+  let top-share max [ citizen-share ] of patches
+  ask patches [ set pcolor scale-color gray citizen-share 0 top-share ]
+  paint-map
+end
+
+; the map shows voters (shade by the square root of their share, so thinly
+; populated places stay visible), their dissatisfaction (only where voters
+; live) or the chance that a new party appears there (dissatisfaction times
+; voters' share, inside the birth area). Display only: no random numbers.
+to paint-map
+  with-local-randomness [
+    if map-shows = "виборці" [ shade-map [ -> sqrt citizen-share ] ]
+    if map-shows = "незадоволеність" [
+      shade-map [ -> ifelse-value citizens >= 0.5 [ misery ] [ 0 ] ] ]
+    if map-shows = "шанс нової партії" [
+      shade-map [ -> ifelse-value in-birth-area? [ misery * citizen-share ] [ 0 ] ] ]
+  ]
+end
+
+to shade-map [ a-value ]  ; a-value: a patch reporter
+  let top max [ runresult a-value ] of patches
+  ask patches [
+    set pcolor ifelse-value top > 0 [ scale-color gray (runresult a-value) 0 top ] [ black ]
+  ]
+end
+
+to-report in-birth-area?  ; patch reporter
+  report distancexy centroid-x centroid-y <= birth-radius * policy-unit
+end
+
+; color and shape show the rule, size shows valence
+to style-party  ; party procedure
+  set color item (position rule rule-names) rule-colors
+  set shape item (position rule rule-names) rule-shapes
+  set size party-size-base + valence * party-size-per-valence
+end
+
+to-report rule-names
+  report [ "hunter" "sticker" "aggregator" "predator" "explorer" ]
+end
+
+to-report rule-colors
+  report (list violet yellow lime red sky)
+end
+
+to-report rule-shapes
+  report [ "default" "square" "circle" "triangle" "star" ]
+end
+]]></code>
+  <widgets>
+    <button x="5" y="5" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="72" display="почати">setup</button>
+    <button x="81" y="5" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="72" display="пуск">go</button>
+    <button x="157" y="5" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="73" display="один такт">go</button>
+    <note x="5" y="55" backgroundDark="0" fontSize="12" width="225" markdown="false" height="20" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Виборці: два табори</note>
+    <slider x="5" step="0.05" y="75" max="1.5" width="225" display="зсув таборів" height="50" min="0.0" direction="Horizontal" default="0.75" variable="camp-offset" units="од."></slider>
+    <slider x="5" step="0.1" y="130" max="2.0" width="225" display="розмір таборів" height="50" min="1.0" direction="Horizontal" default="1.5" variable="camp-size-ratio" units="Л/П"></slider>
+    <slider x="5" step="0.05" y="185" max="1.5" width="225" display="розкид таборів" height="50" min="0.1" direction="Horizontal" default="0.5" variable="camp-spread" units="од."></slider>
+    <note x="5" y="240" backgroundDark="0" fontSize="11" width="225" markdown="false" height="87" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Де стоять виборці: два табори на осі зліва направо; наскільки вони віддалені від середини, наскільки різняться розміром і наскільки розсіяні.</note>
+    <note x="5" y="335" backgroundDark="0" fontSize="12" width="225" markdown="false" height="20" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Вибір виборця</note>
+    <slider x="5" step="0.05" y="355" max="0.5" width="225" display="вага лідера" height="50" min="0.0" direction="Horizontal" default="0.25" variable="valence-lambda"></slider>
+    <note x="5" y="410" backgroundDark="0" fontSize="11" width="225" markdown="false" height="55" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Скільки важить привабливість лідера порівняно з близькістю позицій.</note>
+    <note x="5" y="473" backgroundDark="0" fontSize="12" width="225" markdown="false" height="20" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Правила партій</note>
+    <chooser x="5" y="493" height="60" variable="rule-mix" current="0" width="225" display="набір правил">
+      <choice type="string" value="п’ять правил (розд. 7–9)"></choice>
+      <choice type="string" value="мисливець, агрегатор, прилипала (розд. 6)"></choice>
+      <choice type="string" value="лише мисливці"></choice>
+    </chooser>
+    <slider x="5" step="0.05" y="558" max="1.0" width="225" display="радіус пошуку" height="50" min="0.0" direction="Horizontal" default="0.6" variable="explore-radius" units="од."></slider>
+    <slider x="5" step="1" y="613" max="25" width="225" display="пробні опитування" height="50" min="1" direction="Horizontal" default="1.0" variable="explorer-polls" units="за такт"></slider>
+    <note x="5" y="668" backgroundDark="0" fontSize="11" width="225" markdown="false" height="55" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Правила, з яких обирають нові партії; як далеко й як часто дослідники пробують нові позиції.</note>
+    <note x="235" y="5" backgroundDark="0" fontSize="12" width="225" markdown="false" height="20" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Вибори і зникнення партій</note>
+    <slider x="235" step="1" y="25" max="25" width="225" display="такти кампанії" height="50" min="1" direction="Horizontal" default="15.0" variable="campaign-ticks" units="на вибори"></slider>
+    <switch x="235" y="80" height="40" on="true" variable="party-death?" width="225" display="зникнення партій?"></switch>
+    <slider x="235" step="0.01" y="125" max="0.3" width="225" display="поріг виживання" height="50" min="0.0" direction="Horizontal" default="0.05" variable="survival-threshold" units="частка"></slider>
+    <slider x="235" step="0.05" y="180" max="0.9" width="225" display="пам’ять пристосованості" height="50" min="0.0" direction="Horizontal" default="0.5" variable="fitness-memory"></slider>
+    <note x="235" y="235" backgroundDark="0" fontSize="11" width="225" markdown="false" height="87" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Такти кампанії між виборами. Партія зникає, коли її пристосованість (частка голосів, згладжена за виборами) падає нижче порогу.</note>
+    <note x="235" y="330" backgroundDark="0" fontSize="12" width="225" markdown="false" height="20" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Народження партій</note>
+    <switch x="235" y="350" height="40" on="true" variable="party-birth?" width="225" display="народження партій?"></switch>
+    <slider x="235" step="0.05" y="395" max="1.0" width="225" display="пам’ять незадоволеності" height="50" min="0.0" direction="Horizontal" default="0.5" variable="misery-memory"></slider>
+    <slider x="235" step="0.1" y="450" max="2.0" width="225" display="множник народжень" height="50" min="0.0" direction="Horizontal" default="1.0" variable="birth-beta"></slider>
+    <note x="235" y="505" backgroundDark="0" fontSize="11" width="225" markdown="false" height="87" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Після кожних виборів незадоволені виборці можуть заснувати нову партію; пам’ять згладжує незадоволеність, множник змінює шанс.</note>
+    <note x="5" y="731" backgroundDark="0" fontSize="12" width="455" markdown="false" height="20" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Старт (перевірка за Мустілло)</note>
+    <note x="5" y="751" backgroundDark="0" fontSize="11" width="455" markdown="false" height="39" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Увімкнено: система виростає з однієї партії, як у книзі. Вимкнено: старт із партій, заданих нижче (лише для порівняння з моделлю Мустілло).</note>
+    <switch x="5" y="794" height="40" on="true" variable="start-with-one-party?" width="225" display="почати з однієї партії?"></switch>
+    <slider x="5" step="1" y="839" max="12" width="225" display="мисливці" height="50" min="0" direction="Horizontal" default="2.0" variable="hunters"></slider>
+    <slider x="235" step="1" y="839" max="12" width="225" display="прилипали" height="50" min="0" direction="Horizontal" default="0.0" variable="stickers"></slider>
+    <slider x="5" step="1" y="894" max="12" width="225" display="агрегатори" height="50" min="0" direction="Horizontal" default="0.0" variable="aggregators"></slider>
+    <slider x="235" step="1" y="894" max="12" width="225" display="хижаки" height="50" min="0" direction="Horizontal" default="0.0" variable="predators"></slider>
+    <slider x="5" step="1" y="949" max="12" width="225" display="дослідники" height="50" min="0" direction="Horizontal" default="0.0" variable="explorers"></slider>
+    <view x="470" wrappingAllowedX="false" y="5" frameRate="30.0" minPycor="-35" height="426" showTickCounter="true" patchSize="6.0" fontSize="10" wrappingAllowedY="false" width="426" tickCounterLabel="такти кампанії" maxPycor="35" updateMode="1" maxPxcor="35" minPxcor="-35"></view>
+    <chooser x="470" y="440" height="60" variable="map-shows" current="0" width="426" display="мапа показує"><choice type="string" value="виборці"></choice><choice type="string" value="незадоволеність"></choice><choice type="string" value="шанс нової партії"></choice></chooser>
+    <note x="470" y="510" backgroundDark="0" fontSize="12" width="426" markdown="false" height="321" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">ЩО НА ЕКРАНІ. Мапа політичних поглядів: зліва направо – економічна політика, знизу вгору – соціальна.
+
+Відтінки сірого (список «мапа показує», перемальовується після кожних виборів): виборці (світліше – більше виборців; дві світлі плями – два табори), їхня незадоволеність (світліше – далі від найближчої партії) або шанс появи нової партії.
+
+Кожен значок – партія: фіолетова стрілка – мисливець (вказує, куди партія рухається); жовтий квадрат – прилипала; зелене коло – агрегатор; червоний трикутник – хижак; блакитна зірка – дослідник. Більший значок – привабливіший лідер.
+
+Нові партії з’являються серед незадоволених виборців; партія зникає, коли її пристосованість падає нижче порогу виживання. «Од.» на повзунках – одиниця відстані на мапі.</note>
+    <monitor x="905" precision="0" y="5" height="60" fontSize="11" width="150" display="вибори">election-count</monitor>
+    <monitor x="1060" precision="0" y="5" height="60" fontSize="11" width="150" display="партії">party-count</monitor>
+    <monitor x="905" precision="2" y="70" height="60" fontSize="11" width="150" display="ЕКП">enp</monitor>
+    <monitor x="1060" precision="2" y="70" height="60" fontSize="11" width="150" display="частка найбільшої">largest-share</monitor>
+    <monitor x="905" precision="2" y="135" height="60" fontSize="11" width="150" display="ексцентричність">mean-eccentricity</monitor>
+    <monitor x="1060" precision="2" y="135" height="60" fontSize="11" width="150" display="незадоволеність">voter-misery</monitor>
+    <monitor x="905" precision="1" y="200" height="60" fontSize="11" width="305" display="медіанний вік партій на момент зникнення (вибори)">median-age-at-death-after 0</monitor>
+    <note x="905" y="444" backgroundDark="0" fontSize="11" width="305" markdown="false" height="55" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Кількість партій на кожних виборах і ЕКП (кількість партій з урахуванням їхнього розміру).</note>
+    <plot x="905" autoPlotX="true" yMax="6.0" autoPlotY="true" yAxis="партії" y="270" xMin="0.0" height="170" legend="true" xMax="10.0" yMin="0.0" width="305" xAxis="вибори" display="Кількість партій">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="партії" color="-16777216" legend="true">
+        <setup></setup>
+        <update>if election-held? [ plotxy election-count party-count ]</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="ЕКП" color="-13345367" legend="true">
+        <setup></setup>
+        <update>if election-held? [ plotxy election-count enp ]</update>
+      </pen>
+    </plot>
+    <note x="905" y="679" backgroundDark="0" fontSize="11" width="305" markdown="false" height="55" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Частка голосів, що перейшла: тип A – через появу чи зникнення партій; тип B – між партіями, наявними на обох виборах.</note>
+    <plot x="905" autoPlotX="true" yMax="0.2" autoPlotY="true" yAxis="частка голосів" y="505" xMin="0.0" height="170" legend="true" xMax="10.0" yMin="0.0" width="305" xAxis="вибори" display="Волатильність">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="тип A" color="-2674135" legend="true">
+        <setup></setup>
+        <update>if election-held? [ plotxy election-count type-a-volatility ]</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="тип B" color="-16777216" legend="true">
+        <setup></setup>
+        <update>if election-held? [ plotxy election-count type-b-volatility ]</update>
+      </pen>
+    </plot>
+    <note x="905" y="914" backgroundDark="0" fontSize="11" width="305" markdown="false" height="39" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Частка голосів найбільшої партії на кожних виборах.</note>
+    <plot x="905" autoPlotX="true" yMax="1.0" autoPlotY="false" yAxis="частка голосів" y="740" xMin="0.0" height="170" legend="false" xMax="10.0" yMin="0.0" width="305" xAxis="вибори" display="Найбільша партія">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="частка найбільшої" color="-16777216" legend="true">
+        <setup></setup>
+        <update>if election-held? [ plotxy election-count largest-share ]</update>
+      </pen>
+    </plot>
+  </widgets>
+  <info><![CDATA[## WHAT IS IT?
+
+This model shows how a multiparty system evolves when voters choose parties by policy distance and leader appeal, parties adapt their policy positions, weak parties die and dissatisfied voters found new ones. It is version A, the base, of a model of a party system of the Ukrainian type after martial law. It reproduces the dynamic model of Laver and Sergenti (2012, chapters 6 and 9) on the NetLogo code of Mustillo (2026).
+
+Citizens hold fixed ideal points in a two-dimensional policy space. One can read the two dimensions as economic and social policy. Parties are the moving markers. All distances are given in policy units: one policy unit is one standard deviation of a reference normal voter distribution and spans 10 patches.
+
+The model has no newness bonus, no one-off shock, no veterans, no sponsors and no rootedness. Those come in later versions, one at a time.
+
+
+## HOW IT WORKS
+
+Citizens form two camps that lie on the x axis, each a bivariate normal distribution. The camps can differ in size and in how far their centers are from the middle. With a camp offset of 0 the two camps add up to one normal camp.
+
+Time runs in campaign ticks. An election closes every few ticks, set by the campaign ticks slider. On every tick the following happens, in this order.
+
+Explorer parties run test polls. Each poll moves every explorer to a random point near its position, asks all citizens how they would vote, and moves the explorers back. Each explorer remembers the best point it found.
+
+Every party adapts its position by its decision rule. A hunter keeps its heading if its vote share rose since the last count; otherwise it turns back, picks a new heading within 90 degrees either side of the reverse heading, and moves. A sticker never moves. An aggregator moves to the mean ideal point of its own voters. A predator moves toward the largest party unless it is the largest. An explorer moves to the best point found in its polls.
+
+Citizens vote. Every location votes for the party that gives it the highest utility, U = lambda * V - (1 - lambda) * d^2, where V is the party leader's valence, d is the distance from the citizens' ideal point to the party, and lambda is the weight of valence (Laver and Sergenti 2012, eq. 9.1). With lambda = 0 everyone votes for the nearest party. Everyone votes: the turnout part of Mustillo's model is removed.
+
+On an election tick, five more steps follow.
+
+Fitness. Each party updates its fitness, its vote share smoothed over elections: f = a * f_old + (1 - a) * v, where a is the fitness memory and v is the vote share (eq. 6.1). Each party's age, counted in elections survived, grows by one.
+
+Measures. The model records the effective number of parties, the largest party's vote share, the two types of volatility, mean party eccentricity and voter misery (see THINGS TO NOTICE).
+
+Dissatisfaction. Each location updates its misery, the squared distance to its nearest party, smoothed over elections with the misery memory (eq. 6.2).
+
+Death. Every party whose fitness is below the survival threshold dies, in random order, as long as more than two parties remain.
+
+Birth. One random location within 3 policy units of the voter centroid may sprout a new party. The chance is birth beta times the location's misery times its share of all citizens times 1000. The new party takes a rule at random from the chosen rule mix and a leader valence at random from 0.25, 0.5, 0.75, 1 and 1.25. Its first fitness is one divided by the number of parties.
+
+
+## HOW TO USE IT
+
+Set the voter camps with the camp offset (distance of each camp's center from the middle), the camp size ratio (left camp size over right camp size) and the camp spread (standard deviation of each camp).
+
+Choose the rule mix new parties draw from: all five rules as in chapters 7 to 9 of Laver and Sergenti (2012), the three rules of chapter 6, or hunters only.
+
+Leave START-WITH-ONE-PARTY? on to grow the system from one party, as in the book. Turn it off to start from a fixed set of parties given by the HUNTERS, STICKERS, AGGREGATORS, PREDATORS and EXPLORERS sliders, as in Mustillo (2026).
+
+Set the campaign ticks per election, the survival threshold, the fitness memory, the misery memory, the birth beta and the valence lambda. Switch party death and party birth on or off.
+
+Press SETUP, then GO or GO ONCE. GO ONCE runs one campaign tick.
+
+The survival threshold defaults to 0.05, the value the study uses; the book's chapter 6 value is 0.10. The other defaults are the middle points of the ranges the book samples: 15 campaign ticks, fitness memory 0.5, valence lambda 0.25, camp offset 0.75, camp size ratio 1.5, camp spread 0.5. The misery memory of 0.5 and the birth beta of 1 are the book's fixed values. The explore radius of 0.6 is the book's chapter 9 value. One explorer poll per campaign tick gives about as many test positions per election as the book's explorer, which tests one position per campaign tick; Mustillo's default is 8 polls per election.
+
+To reproduce Mustillo (2026) with full turnout, turn off START-WITH-ONE-PARTY?, PARTY-DEATH? and PARTY-BIRTH?, set VALENCE-LAMBDA and CAMP-OFFSET to 0, CAMP-SPREAD to 1, CAMPAIGN-TICKS to 1, EXPLORE-RADIUS to 0.8 and EXPLORER-POLLS to 8.
+
+
+## THINGS TO NOTICE
+
+The view shows citizens as shades of gray: lighter locations hold more citizens. Parties are drawn by rule: hunters as violet arrows, stickers as yellow squares, aggregators as green circles, predators as red triangles and explorers as blue stars. Larger markers mean higher valence.
+
+Type A volatility is the share of the vote that moves because parties enter or leave between two elections. Type B volatility is the share that moves among parties present at both elections. Their sum is the Pedersen index (Powell and Tucker 2014). Both are shares of the vote, from 0 to 1.
+
+The effective number of parties is one divided by the sum of squared vote shares (Laakso and Taagepera 1979). Mean eccentricity is the mean distance of parties from the voter centroid. Voter misery is the mean squared distance from citizens to their nearest party. The monitor of party age at death gives the median number of elections survived by parties that have died.
+
+Notice how many elections the system needs to settle after it grows from one party, and how the number of parties relates to the survival threshold. With higher valence lambda, high-valence parties win more votes and survive longer.
+
+
+## THINGS TO TRY
+
+Raise the survival threshold from 0.05 to 0.30 and watch the number of parties fall. The book finds about five or six parties at 0.10 and about four at 0.15.
+
+Set fitness memory to 0 so that parties die the moment their vote share falls below the threshold, then to 0.9.
+
+Raise valence lambda from 0 to 0.5 and compare the vote shares of high and low valence parties.
+
+Compare the hunters-only rule mix with the five-rule mix.
+
+
+## EXTENDING THE MODEL
+
+Later versions add, one at a time, a newness bonus that fades with each election, a one-off shock that merges the two voter camps, veterans' appeal, sponsors and rootedness. Each must leave this version's output unchanged when switched off.
+
+Laver and Sergenti (2012) also give hunters, predators and explorers a comfort threshold: a party stops moving while its vote share is above it. This version leaves that out.
+
+
+## NETLOGO FEATURES
+
+Each location of the space is a patch that holds a number of citizens, so a vote count is a weighted sum over patches rather than a count of voter agents.
+
+Party birth uses sprout, so a new party appears at the location whose citizens founded it.
+
+Plots record values only on election ticks, using a flag set during the election.
+
+
+## RELATED MODELS
+
+Party Competition with Costly Voting (Mustillo 2026) adds turnout to the Laver and Sergenti baseline; this model is rewritten from it.
+
+The chapter 6 and chapter 9 models of Laver and Sergenti (2012) on the NetLogo Modeling Commons.
+
+Voronoi and Hotelling's Law in the NetLogo Models Library.
+
+
+## CREDITS AND REFERENCES
+
+This model is rewritten and extended from Party Competition with Costly Voting by Thomas Mustillo (2026), released under the MIT License, which is reproduced below. The turnout part and the extensions it used were removed; party fitness, death, birth and leader valence were added.
+
+The party rules, fitness, death, birth and valence follow Laver and Sergenti (2012). Their original NetLogo files were used only to check behavior; no code was copied from them.
+
+Laakso, M., and Taagepera, R. (1979). "Effective" number of parties: A measure with application to West Europe. Comparative Political Studies, 12(1), 3-27.
+
+Laver, M., and Sergenti, E. (2012). Party competition: An agent-based model. Princeton University Press.
+
+Mustillo, T. (2026). Party competition with costly voting. Journal of Artificial Societies and Social Simulation.
+
+Powell, E. N., and Tucker, J. A. (2014). Revisiting electoral volatility in post-communist countries: New data, new results and new approaches. British Journal of Political Science, 44(1), 123-147.
+
+Wilensky, U. (1999). NetLogo. http://ccl.northwestern.edu/netlogo/. Center for Connected Learning and Computer-Based Modeling, Northwestern University, Evanston, IL.
+
+License of the code this model is based on:
+
+    MIT License
+
+    Copyright (c) 2026 Thomas Mustillo
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## VERSION
+
+Web version 1.1.0 (2026-12-13). Version A of the model (the base): the dynamic model of Laver and Sergenti (2012) on the NetLogo code of Mustillo (2026). Later versions are not included. Changes between web versions are listed in CHANGELOG.md next to the web files.
+]]></info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="airplane" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="0"></point>
+        <point x="135" y="15"></point>
+        <point x="120" y="60"></point>
+        <point x="120" y="105"></point>
+        <point x="15" y="165"></point>
+        <point x="15" y="195"></point>
+        <point x="120" y="180"></point>
+        <point x="135" y="240"></point>
+        <point x="105" y="270"></point>
+        <point x="120" y="285"></point>
+        <point x="150" y="270"></point>
+        <point x="180" y="285"></point>
+        <point x="210" y="270"></point>
+        <point x="165" y="240"></point>
+        <point x="180" y="180"></point>
+        <point x="285" y="195"></point>
+        <point x="285" y="165"></point>
+        <point x="180" y="105"></point>
+        <point x="180" y="60"></point>
+        <point x="165" y="15"></point>
+      </polygon>
+    </shape>
+    <shape name="arrow" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="0"></point>
+        <point x="0" y="150"></point>
+        <point x="105" y="150"></point>
+        <point x="105" y="293"></point>
+        <point x="195" y="293"></point>
+        <point x="195" y="150"></point>
+        <point x="300" y="150"></point>
+      </polygon>
+    </shape>
+    <shape name="box" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="285"></point>
+        <point x="285" y="225"></point>
+        <point x="285" y="75"></point>
+        <point x="150" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="135"></point>
+        <point x="15" y="75"></point>
+        <point x="150" y="15"></point>
+        <point x="285" y="75"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="15" y="75"></point>
+        <point x="15" y="225"></point>
+        <point x="150" y="285"></point>
+        <point x="150" y="135"></point>
+      </polygon>
+      <line endX="150" startY="285" marked="false" color="255" endY="135" startX="150"></line>
+      <line endX="15" startY="135" marked="false" color="255" endY="75" startX="150"></line>
+      <line endX="285" startY="135" marked="false" color="255" endY="75" startX="150"></line>
+    </shape>
+    <shape name="bug" rotatable="true" editableColorIndex="0">
+      <circle x="96" y="182" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="110" y="127" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <circle x="110" y="75" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <line endX="80" startY="100" marked="true" color="-1920102913" endY="30" startX="150"></line>
+      <line endX="220" startY="100" marked="true" color="-1920102913" endY="30" startX="150"></line>
+    </shape>
+    <shape name="butterfly" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="165"></point>
+        <point x="209" y="199"></point>
+        <point x="225" y="225"></point>
+        <point x="225" y="255"></point>
+        <point x="195" y="270"></point>
+        <point x="165" y="255"></point>
+        <point x="150" y="240"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="165"></point>
+        <point x="89" y="198"></point>
+        <point x="75" y="225"></point>
+        <point x="75" y="255"></point>
+        <point x="105" y="270"></point>
+        <point x="135" y="255"></point>
+        <point x="150" y="240"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="139" y="148"></point>
+        <point x="100" y="105"></point>
+        <point x="55" y="90"></point>
+        <point x="25" y="90"></point>
+        <point x="10" y="105"></point>
+        <point x="10" y="135"></point>
+        <point x="25" y="180"></point>
+        <point x="40" y="195"></point>
+        <point x="85" y="194"></point>
+        <point x="139" y="163"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="162" y="150"></point>
+        <point x="200" y="105"></point>
+        <point x="245" y="90"></point>
+        <point x="275" y="90"></point>
+        <point x="290" y="105"></point>
+        <point x="290" y="135"></point>
+        <point x="275" y="180"></point>
+        <point x="260" y="195"></point>
+        <point x="215" y="195"></point>
+        <point x="162" y="165"></point>
+      </polygon>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="255"></point>
+        <point x="135" y="225"></point>
+        <point x="120" y="150"></point>
+        <point x="135" y="120"></point>
+        <point x="150" y="105"></point>
+        <point x="165" y="120"></point>
+        <point x="180" y="150"></point>
+        <point x="165" y="225"></point>
+      </polygon>
+      <circle x="135" y="90" marked="false" color="255" diameter="30" filled="true"></circle>
+      <line endX="195" startY="105" marked="false" color="255" endY="60" startX="150"></line>
+      <line endX="105" startY="105" marked="false" color="255" endY="60" startX="150"></line>
+    </shape>
+    <shape name="car" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="300" y="180"></point>
+        <point x="279" y="164"></point>
+        <point x="261" y="144"></point>
+        <point x="240" y="135"></point>
+        <point x="226" y="132"></point>
+        <point x="213" y="106"></point>
+        <point x="203" y="84"></point>
+        <point x="185" y="63"></point>
+        <point x="159" y="50"></point>
+        <point x="135" y="50"></point>
+        <point x="75" y="60"></point>
+        <point x="0" y="150"></point>
+        <point x="0" y="165"></point>
+        <point x="0" y="225"></point>
+        <point x="300" y="225"></point>
+        <point x="300" y="180"></point>
+      </polygon>
+      <circle x="180" y="180" marked="false" color="255" diameter="90" filled="true"></circle>
+      <circle x="30" y="180" marked="false" color="255" diameter="90" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="162" y="80"></point>
+        <point x="132" y="78"></point>
+        <point x="134" y="135"></point>
+        <point x="209" y="135"></point>
+        <point x="194" y="105"></point>
+        <point x="189" y="96"></point>
+        <point x="180" y="89"></point>
+      </polygon>
+      <circle x="47" y="195" marked="true" color="-1920102913" diameter="58" filled="true"></circle>
+      <circle x="195" y="195" marked="true" color="-1920102913" diameter="58" filled="true"></circle>
+    </shape>
+    <shape name="circle" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+    </shape>
+    <shape name="circle 2" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+    </shape>
+    <shape name="cow" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="200" y="193"></point>
+        <point x="197" y="249"></point>
+        <point x="179" y="249"></point>
+        <point x="177" y="196"></point>
+        <point x="166" y="187"></point>
+        <point x="140" y="189"></point>
+        <point x="93" y="191"></point>
+        <point x="78" y="179"></point>
+        <point x="72" y="211"></point>
+        <point x="49" y="209"></point>
+        <point x="48" y="181"></point>
+        <point x="37" y="149"></point>
+        <point x="25" y="120"></point>
+        <point x="25" y="89"></point>
+        <point x="45" y="72"></point>
+        <point x="103" y="84"></point>
+        <point x="179" y="75"></point>
+        <point x="198" y="76"></point>
+        <point x="252" y="64"></point>
+        <point x="272" y="81"></point>
+        <point x="293" y="103"></point>
+        <point x="285" y="121"></point>
+        <point x="255" y="121"></point>
+        <point x="242" y="118"></point>
+        <point x="224" y="167"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="73" y="210"></point>
+        <point x="86" y="251"></point>
+        <point x="62" y="249"></point>
+        <point x="48" y="208"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="25" y="114"></point>
+        <point x="16" y="195"></point>
+        <point x="9" y="204"></point>
+        <point x="23" y="213"></point>
+        <point x="25" y="200"></point>
+        <point x="39" y="123"></point>
+      </polygon>
+    </shape>
+    <shape name="cylinder" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+    </shape>
+    <shape name="dot" rotatable="false" editableColorIndex="0">
+      <circle x="90" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+    </shape>
+    <shape name="face happy" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="8" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="255"></point>
+        <point x="90" y="239"></point>
+        <point x="62" y="213"></point>
+        <point x="47" y="191"></point>
+        <point x="67" y="179"></point>
+        <point x="90" y="203"></point>
+        <point x="109" y="218"></point>
+        <point x="150" y="225"></point>
+        <point x="192" y="218"></point>
+        <point x="210" y="203"></point>
+        <point x="227" y="181"></point>
+        <point x="251" y="194"></point>
+        <point x="236" y="217"></point>
+        <point x="212" y="240"></point>
+      </polygon>
+    </shape>
+    <shape name="face neutral" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="7" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <rectangle endX="240" startY="195" marked="false" color="255" endY="225" startX="60" filled="true"></rectangle>
+    </shape>
+    <shape name="face sad" rotatable="false" editableColorIndex="0">
+      <circle x="8" y="8" marked="true" color="-1920102913" diameter="285" filled="true"></circle>
+      <circle x="60" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <circle x="180" y="75" marked="false" color="255" diameter="60" filled="true"></circle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="150" y="168"></point>
+        <point x="90" y="184"></point>
+        <point x="62" y="210"></point>
+        <point x="47" y="232"></point>
+        <point x="67" y="244"></point>
+        <point x="90" y="220"></point>
+        <point x="109" y="205"></point>
+        <point x="150" y="198"></point>
+        <point x="192" y="205"></point>
+        <point x="210" y="220"></point>
+        <point x="227" y="242"></point>
+        <point x="251" y="229"></point>
+        <point x="236" y="206"></point>
+        <point x="212" y="183"></point>
+      </polygon>
+    </shape>
+    <shape name="fish" rotatable="false" editableColorIndex="0">
+      <polygon color="-1" filled="true" marked="false">
+        <point x="44" y="131"></point>
+        <point x="21" y="87"></point>
+        <point x="15" y="86"></point>
+        <point x="0" y="120"></point>
+        <point x="15" y="150"></point>
+        <point x="0" y="180"></point>
+        <point x="13" y="214"></point>
+        <point x="20" y="212"></point>
+        <point x="45" y="166"></point>
+      </polygon>
+      <polygon color="-1" filled="true" marked="false">
+        <point x="135" y="195"></point>
+        <point x="119" y="235"></point>
+        <point x="95" y="218"></point>
+        <point x="76" y="210"></point>
+        <point x="46" y="204"></point>
+        <point x="60" y="165"></point>
+      </polygon>
+      <polygon color="-1" filled="true" marked="false">
+        <point x="75" y="45"></point>
+        <point x="83" y="77"></point>
+        <point x="71" y="103"></point>
+        <point x="86" y="114"></point>
+        <point x="166" y="78"></point>
+        <point x="135" y="60"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="136"></point>
+        <point x="151" y="77"></point>
+        <point x="226" y="81"></point>
+        <point x="280" y="119"></point>
+        <point x="292" y="146"></point>
+        <point x="292" y="160"></point>
+        <point x="287" y="170"></point>
+        <point x="270" y="195"></point>
+        <point x="195" y="210"></point>
+        <point x="151" y="212"></point>
+        <point x="30" y="166"></point>
+      </polygon>
+      <circle x="215" y="106" marked="false" color="255" diameter="30" filled="true"></circle>
+    </shape>
+    <shape name="flag" rotatable="false" editableColorIndex="0">
+      <rectangle endX="75" startY="15" marked="true" color="-1920102913" endY="300" startX="60" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="90" y="150"></point>
+        <point x="270" y="90"></point>
+        <point x="90" y="30"></point>
+      </polygon>
+      <line endX="90" startY="135" marked="true" color="-1920102913" endY="135" startX="75"></line>
+      <line endX="90" startY="45" marked="true" color="-1920102913" endY="45" startX="75"></line>
+    </shape>
+    <shape name="flower" rotatable="false" editableColorIndex="0">
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="135" y="120"></point>
+        <point x="165" y="165"></point>
+        <point x="180" y="210"></point>
+        <point x="180" y="240"></point>
+        <point x="150" y="300"></point>
+        <point x="165" y="300"></point>
+        <point x="195" y="240"></point>
+        <point x="195" y="195"></point>
+        <point x="165" y="135"></point>
+      </polygon>
+      <circle x="85" y="132" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="130" y="147" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="192" y="85" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="85" y="40" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="177" y="40" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="177" y="132" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="70" y="85" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="130" y="25" marked="true" color="-1920102913" diameter="38" filled="true"></circle>
+      <circle x="96" y="51" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="113" y="68" marked="false" color="255" diameter="74" filled="true"></circle>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="189" y="233"></point>
+        <point x="219" y="188"></point>
+        <point x="249" y="173"></point>
+        <point x="279" y="188"></point>
+        <point x="234" y="218"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="180" y="255"></point>
+        <point x="150" y="210"></point>
+        <point x="105" y="210"></point>
+        <point x="75" y="240"></point>
+        <point x="135" y="240"></point>
+      </polygon>
+    </shape>
+    <shape name="house" rotatable="false" editableColorIndex="0">
+      <rectangle endX="255" startY="120" marked="true" color="-1920102913" endY="285" startX="45" filled="true"></rectangle>
+      <rectangle endX="180" startY="210" marked="false" color="255" endY="285" startX="120" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="15" y="120"></point>
+        <point x="150" y="15"></point>
+        <point x="285" y="120"></point>
+      </polygon>
+      <line endX="270" startY="120" marked="false" color="255" endY="120" startX="30"></line>
+    </shape>
+    <shape name="leaf" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="210"></point>
+        <point x="135" y="195"></point>
+        <point x="120" y="210"></point>
+        <point x="60" y="210"></point>
+        <point x="30" y="195"></point>
+        <point x="60" y="180"></point>
+        <point x="60" y="165"></point>
+        <point x="15" y="135"></point>
+        <point x="30" y="120"></point>
+        <point x="15" y="105"></point>
+        <point x="40" y="104"></point>
+        <point x="45" y="90"></point>
+        <point x="60" y="90"></point>
+        <point x="90" y="105"></point>
+        <point x="105" y="120"></point>
+        <point x="120" y="120"></point>
+        <point x="105" y="60"></point>
+        <point x="120" y="60"></point>
+        <point x="135" y="30"></point>
+        <point x="150" y="15"></point>
+        <point x="165" y="30"></point>
+        <point x="180" y="60"></point>
+        <point x="195" y="60"></point>
+        <point x="180" y="120"></point>
+        <point x="195" y="120"></point>
+        <point x="210" y="105"></point>
+        <point x="240" y="90"></point>
+        <point x="255" y="90"></point>
+        <point x="263" y="104"></point>
+        <point x="285" y="105"></point>
+        <point x="270" y="120"></point>
+        <point x="285" y="135"></point>
+        <point x="240" y="165"></point>
+        <point x="240" y="180"></point>
+        <point x="270" y="195"></point>
+        <point x="240" y="210"></point>
+        <point x="180" y="210"></point>
+        <point x="165" y="195"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="195"></point>
+        <point x="135" y="240"></point>
+        <point x="120" y="255"></point>
+        <point x="105" y="255"></point>
+        <point x="105" y="285"></point>
+        <point x="135" y="285"></point>
+        <point x="165" y="240"></point>
+        <point x="165" y="195"></point>
+      </polygon>
+    </shape>
+    <shape name="line" rotatable="true" editableColorIndex="0">
+      <line endX="150" startY="0" marked="true" color="-1920102913" endY="300" startX="150"></line>
+    </shape>
+    <shape name="line half" rotatable="true" editableColorIndex="0">
+      <line endX="150" startY="0" marked="true" color="-1920102913" endY="150" startX="150"></line>
+    </shape>
+    <shape name="pentagon" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="15"></point>
+        <point x="15" y="120"></point>
+        <point x="60" y="285"></point>
+        <point x="240" y="285"></point>
+        <point x="285" y="120"></point>
+      </polygon>
+    </shape>
+    <shape name="person" rotatable="false" editableColorIndex="0">
+      <circle x="110" y="5" marked="true" color="-1920102913" diameter="80" filled="true"></circle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="105" y="90"></point>
+        <point x="120" y="195"></point>
+        <point x="90" y="285"></point>
+        <point x="105" y="300"></point>
+        <point x="135" y="300"></point>
+        <point x="150" y="225"></point>
+        <point x="165" y="300"></point>
+        <point x="195" y="300"></point>
+        <point x="210" y="285"></point>
+        <point x="180" y="195"></point>
+        <point x="195" y="90"></point>
+      </polygon>
+      <rectangle endX="172" startY="79" marked="true" color="-1920102913" endY="94" startX="127" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="195" y="90"></point>
+        <point x="240" y="150"></point>
+        <point x="225" y="180"></point>
+        <point x="165" y="105"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="105" y="90"></point>
+        <point x="60" y="150"></point>
+        <point x="75" y="180"></point>
+        <point x="135" y="105"></point>
+      </polygon>
+    </shape>
+    <shape name="plant" rotatable="false" editableColorIndex="0">
+      <rectangle endX="165" startY="90" marked="true" color="-1920102913" endY="300" startX="135" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="255"></point>
+        <point x="90" y="210"></point>
+        <point x="45" y="195"></point>
+        <point x="75" y="255"></point>
+        <point x="135" y="285"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="255"></point>
+        <point x="210" y="210"></point>
+        <point x="255" y="195"></point>
+        <point x="225" y="255"></point>
+        <point x="165" y="285"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="180"></point>
+        <point x="90" y="135"></point>
+        <point x="45" y="120"></point>
+        <point x="75" y="180"></point>
+        <point x="135" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="180"></point>
+        <point x="165" y="210"></point>
+        <point x="225" y="180"></point>
+        <point x="255" y="120"></point>
+        <point x="210" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="105"></point>
+        <point x="90" y="60"></point>
+        <point x="45" y="45"></point>
+        <point x="75" y="105"></point>
+        <point x="135" y="135"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="165" y="105"></point>
+        <point x="165" y="135"></point>
+        <point x="225" y="105"></point>
+        <point x="255" y="45"></point>
+        <point x="210" y="60"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="135" y="90"></point>
+        <point x="120" y="45"></point>
+        <point x="150" y="15"></point>
+        <point x="180" y="45"></point>
+        <point x="165" y="90"></point>
+      </polygon>
+    </shape>
+    <shape name="sheep" rotatable="false" editableColorIndex="15">
+      <circle x="203" y="65" marked="true" color="-1" diameter="88" filled="true"></circle>
+      <circle x="70" y="65" marked="true" color="-1" diameter="162" filled="true"></circle>
+      <circle x="150" y="105" marked="true" color="-1" diameter="120" filled="true"></circle>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="218" y="120"></point>
+        <point x="240" y="165"></point>
+        <point x="255" y="165"></point>
+        <point x="278" y="120"></point>
+      </polygon>
+      <circle x="214" y="72" marked="false" color="-1920102913" diameter="67" filled="true"></circle>
+      <rectangle endX="179" startY="223" marked="true" color="-1" endY="298" startX="164" filled="true"></rectangle>
+      <polygon color="-1" filled="true" marked="true">
+        <point x="45" y="285"></point>
+        <point x="30" y="285"></point>
+        <point x="30" y="240"></point>
+        <point x="15" y="195"></point>
+        <point x="45" y="210"></point>
+      </polygon>
+      <circle x="3" y="83" marked="true" color="-1" diameter="150" filled="true"></circle>
+      <rectangle endX="80" startY="221" marked="true" color="-1" endY="296" startX="65" filled="true"></rectangle>
+      <polygon color="-1" filled="true" marked="true">
+        <point x="195" y="285"></point>
+        <point x="210" y="285"></point>
+        <point x="210" y="240"></point>
+        <point x="240" y="210"></point>
+        <point x="195" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="276" y="85"></point>
+        <point x="285" y="105"></point>
+        <point x="302" y="99"></point>
+        <point x="294" y="83"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="false">
+        <point x="219" y="85"></point>
+        <point x="210" y="105"></point>
+        <point x="193" y="99"></point>
+        <point x="201" y="83"></point>
+      </polygon>
+    </shape>
+    <shape name="square" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true"></rectangle>
+    </shape>
+    <shape name="square 2" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true"></rectangle>
+      <rectangle endX="240" startY="60" marked="false" color="255" endY="240" startX="60" filled="true"></rectangle>
+    </shape>
+    <shape name="star" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="151" y="1"></point>
+        <point x="185" y="108"></point>
+        <point x="298" y="108"></point>
+        <point x="207" y="175"></point>
+        <point x="242" y="282"></point>
+        <point x="151" y="216"></point>
+        <point x="59" y="282"></point>
+        <point x="94" y="175"></point>
+        <point x="3" y="108"></point>
+        <point x="116" y="108"></point>
+      </polygon>
+    </shape>
+    <shape name="target" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+      <circle x="60" y="60" marked="true" color="-1920102913" diameter="180" filled="true"></circle>
+      <circle x="90" y="90" marked="false" color="255" diameter="120" filled="true"></circle>
+      <circle x="120" y="120" marked="true" color="-1920102913" diameter="60" filled="true"></circle>
+    </shape>
+    <shape name="tree" rotatable="false" editableColorIndex="0">
+      <circle x="118" y="3" marked="true" color="-1920102913" diameter="94" filled="true"></circle>
+      <rectangle endX="180" startY="195" marked="false" color="-1653716737" endY="300" startX="120" filled="true"></rectangle>
+      <circle x="65" y="21" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="116" y="41" marked="true" color="-1920102913" diameter="127" filled="true"></circle>
+      <circle x="45" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+      <circle x="104" y="74" marked="true" color="-1920102913" diameter="152" filled="true"></circle>
+    </shape>
+    <shape name="triangle" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="30"></point>
+        <point x="15" y="255"></point>
+        <point x="285" y="255"></point>
+      </polygon>
+    </shape>
+    <shape name="triangle 2" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="30"></point>
+        <point x="15" y="255"></point>
+        <point x="285" y="255"></point>
+      </polygon>
+      <polygon color="255" filled="true" marked="false">
+        <point x="151" y="99"></point>
+        <point x="225" y="223"></point>
+        <point x="75" y="224"></point>
+      </polygon>
+    </shape>
+    <shape name="truck" rotatable="false" editableColorIndex="0">
+      <rectangle endX="195" startY="45" marked="true" color="-1920102913" endY="187" startX="4" filled="true"></rectangle>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="296" y="193"></point>
+        <point x="296" y="150"></point>
+        <point x="259" y="134"></point>
+        <point x="244" y="104"></point>
+        <point x="208" y="104"></point>
+        <point x="207" y="194"></point>
+      </polygon>
+      <rectangle endX="195" startY="60" marked="false" color="-1" endY="105" startX="195" filled="true"></rectangle>
+      <polygon color="255" filled="true" marked="false">
+        <point x="238" y="112"></point>
+        <point x="252" y="141"></point>
+        <point x="219" y="141"></point>
+        <point x="218" y="112"></point>
+      </polygon>
+      <circle x="234" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <rectangle endX="214" startY="185" marked="true" color="-1920102913" endY="194" startX="181" filled="true"></rectangle>
+      <circle x="144" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <circle x="24" y="174" marked="false" color="255" diameter="42" filled="true"></circle>
+      <circle x="24" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+      <circle x="144" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+      <circle x="234" y="174" marked="true" color="-1920102913" diameter="42" filled="false"></circle>
+    </shape>
+    <shape name="turtle" rotatable="true" editableColorIndex="0">
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="215" y="204"></point>
+        <point x="240" y="233"></point>
+        <point x="246" y="254"></point>
+        <point x="228" y="266"></point>
+        <point x="215" y="252"></point>
+        <point x="193" y="210"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="195" y="90"></point>
+        <point x="225" y="75"></point>
+        <point x="245" y="75"></point>
+        <point x="260" y="89"></point>
+        <point x="269" y="108"></point>
+        <point x="261" y="124"></point>
+        <point x="240" y="105"></point>
+        <point x="225" y="105"></point>
+        <point x="210" y="105"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="105" y="90"></point>
+        <point x="75" y="75"></point>
+        <point x="55" y="75"></point>
+        <point x="40" y="89"></point>
+        <point x="31" y="108"></point>
+        <point x="39" y="124"></point>
+        <point x="60" y="105"></point>
+        <point x="75" y="105"></point>
+        <point x="90" y="105"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="132" y="85"></point>
+        <point x="134" y="64"></point>
+        <point x="107" y="51"></point>
+        <point x="108" y="17"></point>
+        <point x="150" y="2"></point>
+        <point x="192" y="18"></point>
+        <point x="192" y="52"></point>
+        <point x="169" y="65"></point>
+        <point x="172" y="87"></point>
+      </polygon>
+      <polygon color="1504722175" filled="true" marked="false">
+        <point x="85" y="204"></point>
+        <point x="60" y="233"></point>
+        <point x="54" y="254"></point>
+        <point x="72" y="266"></point>
+        <point x="85" y="252"></point>
+        <point x="107" y="210"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="119" y="75"></point>
+        <point x="179" y="75"></point>
+        <point x="209" y="101"></point>
+        <point x="224" y="135"></point>
+        <point x="220" y="225"></point>
+        <point x="175" y="261"></point>
+        <point x="128" y="261"></point>
+        <point x="81" y="224"></point>
+        <point x="74" y="135"></point>
+        <point x="88" y="99"></point>
+      </polygon>
+    </shape>
+    <shape name="wheel" rotatable="false" editableColorIndex="0">
+      <circle x="3" y="3" marked="true" color="-1920102913" diameter="294" filled="true"></circle>
+      <circle x="30" y="30" marked="false" color="255" diameter="240" filled="true"></circle>
+      <line endX="150" startY="285" marked="true" color="-1920102913" endY="15" startX="150"></line>
+      <line endX="285" startY="150" marked="true" color="-1920102913" endY="150" startX="15"></line>
+      <circle x="120" y="120" marked="true" color="-1920102913" diameter="60" filled="true"></circle>
+      <line endX="79" startY="40" marked="true" color="-1920102913" endY="269" startX="216"></line>
+      <line endX="269" startY="84" marked="true" color="-1920102913" endY="221" startX="40"></line>
+      <line endX="269" startY="216" marked="true" color="-1920102913" endY="79" startX="40"></line>
+      <line endX="221" startY="40" marked="true" color="-1920102913" endY="269" startX="84"></line>
+    </shape>
+    <shape name="wolf" rotatable="false" editableColorIndex="0">
+      <polygon color="255" filled="true" marked="false">
+        <point x="253" y="133"></point>
+        <point x="245" y="131"></point>
+        <point x="245" y="133"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="2" y="194"></point>
+        <point x="13" y="197"></point>
+        <point x="30" y="191"></point>
+        <point x="38" y="193"></point>
+        <point x="38" y="205"></point>
+        <point x="20" y="226"></point>
+        <point x="20" y="257"></point>
+        <point x="27" y="265"></point>
+        <point x="38" y="266"></point>
+        <point x="40" y="260"></point>
+        <point x="31" y="253"></point>
+        <point x="31" y="230"></point>
+        <point x="60" y="206"></point>
+        <point x="68" y="198"></point>
+        <point x="75" y="209"></point>
+        <point x="66" y="228"></point>
+        <point x="65" y="243"></point>
+        <point x="82" y="261"></point>
+        <point x="84" y="268"></point>
+        <point x="100" y="267"></point>
+        <point x="103" y="261"></point>
+        <point x="77" y="239"></point>
+        <point x="79" y="231"></point>
+        <point x="100" y="207"></point>
+        <point x="98" y="196"></point>
+        <point x="119" y="201"></point>
+        <point x="143" y="202"></point>
+        <point x="160" y="195"></point>
+        <point x="166" y="210"></point>
+        <point x="172" y="213"></point>
+        <point x="173" y="238"></point>
+        <point x="167" y="251"></point>
+        <point x="160" y="248"></point>
+        <point x="154" y="265"></point>
+        <point x="169" y="264"></point>
+        <point x="178" y="247"></point>
+        <point x="186" y="240"></point>
+        <point x="198" y="260"></point>
+        <point x="200" y="271"></point>
+        <point x="217" y="271"></point>
+        <point x="219" y="262"></point>
+        <point x="207" y="258"></point>
+        <point x="195" y="230"></point>
+        <point x="192" y="198"></point>
+        <point x="210" y="184"></point>
+        <point x="227" y="164"></point>
+        <point x="242" y="144"></point>
+        <point x="259" y="145"></point>
+        <point x="284" y="151"></point>
+        <point x="277" y="141"></point>
+        <point x="293" y="140"></point>
+        <point x="299" y="134"></point>
+        <point x="297" y="127"></point>
+        <point x="273" y="119"></point>
+        <point x="270" y="105"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="-1" y="195"></point>
+        <point x="14" y="180"></point>
+        <point x="36" y="166"></point>
+        <point x="40" y="153"></point>
+        <point x="53" y="140"></point>
+        <point x="82" y="131"></point>
+        <point x="134" y="133"></point>
+        <point x="159" y="126"></point>
+        <point x="188" y="115"></point>
+        <point x="227" y="108"></point>
+        <point x="236" y="102"></point>
+        <point x="238" y="98"></point>
+        <point x="268" y="86"></point>
+        <point x="269" y="92"></point>
+        <point x="281" y="87"></point>
+        <point x="269" y="103"></point>
+        <point x="269" y="113"></point>
+      </polygon>
+    </shape>
+    <shape name="x" rotatable="false" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="270" y="75"></point>
+        <point x="225" y="30"></point>
+        <point x="30" y="225"></point>
+        <point x="75" y="270"></point>
+      </polygon>
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="30" y="75"></point>
+        <point x="75" y="30"></point>
+        <point x="270" y="225"></point>
+        <point x="225" y="270"></point>
+      </polygon>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup
+repeat 750 [ go ]</previewCommands>
+  <experiments>
+    <experiment name="check-same-seed-twice" repetitions="2" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="1500">
+      <setup>random-seed 7
+setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>election-count</metric>
+        <metric>party-count</metric>
+        <metric>enp</metric>
+        <metric>largest-share</metric>
+        <metric>type-a-volatility</metric>
+        <metric>type-b-volatility</metric>
+        <metric>mean-eccentricity</metric>
+        <metric>voter-misery</metric>
+        <metric>map [ p -&gt; [ (list xcor ycor rule valence fitness age) ] of p ] sort parties</metric>
+      </metrics>
+    </experiment>
+    <experiment name="noise-floor-and-settling" repetitions="40" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="3900">
+      <setup>random-seed (1000 + behaviorspace-run-number)
+setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>election-held?</metric>
+        <metric>election-count</metric>
+        <metric>party-count</metric>
+        <metric>enp</metric>
+        <metric>largest-share</metric>
+        <metric>type-a-volatility</metric>
+        <metric>type-b-volatility</metric>
+        <metric>births-this-election</metric>
+        <metric>deaths-this-election</metric>
+      </metrics>
+    </experiment>
+    <experiment name="book-ch6-thresholds" repetitions="20" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="0">
+      <setup>random-seed (2000 + behaviorspace-run-number)
+setup</setup>
+      <go>go</go>
+      <exitCondition>election-count &gt;= 251</exitCondition>
+      <metrics>
+        <metric>election-count</metric>
+        <metric>party-count</metric>
+        <metric>enp</metric>
+        <metric>largest-share</metric>
+        <metric>mean-eccentricity</metric>
+        <metric>death-records</metric>
+        <metric>[ rule ] of parties</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="rule-mix">
+          <value value="&quot;мисливець, агрегатор, прилипала (розд. 6)&quot;"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="valence-lambda">
+          <value value="0"></value>
+        </enumeratedValueSet>
+      </constants>
+      <subExperiments>
+        <subExperiment>
+          <enumeratedValueSet variable="survival-threshold">
+            <value value="0.1"></value>
+            <value value="0.15"></value>
+          </enumeratedValueSet>
+        </subExperiment>
+      </subExperiments>
+    </experiment>
+    <experiment name="book-ch9-monte-carlo" repetitions="60" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="0">
+      <setup>random-seed (3000 + behaviorspace-run-number)
+set campaign-ticks 10 + random 16
+set survival-threshold 0.05 + random-float 0.25
+set fitness-memory random-float 0.9
+set valence-lambda random-float 0.5
+set camp-offset random-float 1.5
+set camp-size-ratio 1 + random-float 1
+setup</setup>
+      <go>go</go>
+      <exitCondition>election-count &gt;= 251</exitCondition>
+      <metrics>
+        <metric>campaign-ticks</metric>
+        <metric>survival-threshold</metric>
+        <metric>fitness-memory</metric>
+        <metric>valence-lambda</metric>
+        <metric>camp-offset</metric>
+        <metric>camp-size-ratio</metric>
+        <metric>party-count</metric>
+        <metric>enp</metric>
+        <metric>largest-share</metric>
+        <metric>map [ v -&gt; sum [ vote-share ] of parties with [ valence = v ] ] valence-levels</metric>
+        <metric>map [ v -&gt; count parties with [ valence = v ] ] valence-levels</metric>
+        <metric>death-records</metric>
+      </metrics>
+    </experiment>
+    <experiment name="mustillo-match" repetitions="30" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="200">
+      <setup>random-seed (4000 + behaviorspace-run-number)
+setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>enp</metric>
+        <metric>mean-eccentricity</metric>
+        <metric>voter-misery</metric>
+        <metric>type-a-volatility + type-b-volatility</metric>
+        <metric>largest-share</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="start-with-one-party?"><value value="false"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="party-birth?"><value value="false"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="party-death?"><value value="false"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="valence-lambda"><value value="0"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="camp-offset"><value value="0"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="camp-spread"><value value="1"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="campaign-ticks"><value value="1"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="explore-radius"><value value="0.8"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="explorer-polls"><value value="8"></value></enumeratedValueSet>
+      </constants>
+      <subExperiments>
+        <subExperiment>
+          <enumeratedValueSet variable="hunters"><value value="2"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="stickers"><value value="0"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="aggregators"><value value="0"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="predators"><value value="0"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="explorers"><value value="0"></value></enumeratedValueSet>
+        </subExperiment>
+        <subExperiment>
+          <enumeratedValueSet variable="hunters"><value value="5"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="stickers"><value value="0"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="aggregators"><value value="0"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="predators"><value value="0"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="explorers"><value value="0"></value></enumeratedValueSet>
+        </subExperiment>
+        <subExperiment>
+          <enumeratedValueSet variable="hunters"><value value="2"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="stickers"><value value="1"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="aggregators"><value value="1"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="predators"><value value="1"></value></enumeratedValueSet>
+          <enumeratedValueSet variable="explorers"><value value="1"></value></enumeratedValueSet>
+        </subExperiment>
+      </subExperiments>
+    </experiment>
+    <experiment name="mustillo-match-deterministic" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="60">
+      <setup>random-seed 11
+setup
+(foreach sort parties [ -13.37 4.21 9.73 -0.57 ] [ -6.11 12.83 -2.29 -15.41 ] [ [ p x y ] -&gt; ask p [ setxy x y ] ])
+count-votes</setup>
+      <go>go</go>
+      <metrics>
+        <metric>map [ p -&gt; [ (list precision xcor 10 precision ycor 10 precision vote-share 10) ] of p ] sort parties</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="start-with-one-party?"><value value="false"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="party-birth?"><value value="false"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="party-death?"><value value="false"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="valence-lambda"><value value="0"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="camp-offset"><value value="0"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="camp-spread"><value value="1"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="campaign-ticks"><value value="1"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="hunters"><value value="0"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="stickers"><value value="1"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="aggregators"><value value="3"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="predators"><value value="0"></value></enumeratedValueSet>
+        <enumeratedValueSet variable="explorers"><value value="0"></value></enumeratedValueSet>
+      </constants>
+    </experiment>
+  </experiments>
+</model>

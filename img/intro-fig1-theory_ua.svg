@@ -1,0 +1,109 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!-- Introduction, theory figure: four processes and one push (research plan, section 4). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="476" viewBox="0 0 1200 476">
+  <defs>
+    <style type="text/css"><![CDATA[
+      .name    { font: bold 18px 'Times New Roman', Times, serif; text-anchor: start; }
+      .step-t  { font: 16px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .out-t   { font: italic 16px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .step    { fill: #FFF; stroke: #000; stroke-width: 1.5; }
+      .push    { fill: #FFF; stroke: #000; stroke-width: 1.5; stroke-dasharray: 8,5; }
+      .outcome { fill: #E6E6E6; stroke: #555; stroke-width: 1.5; }
+      .flow    { fill: none; stroke: #000; stroke-width: 2; marker-end: url(#arrow-black); }
+    ]]></style>
+    <marker id="arrow-black" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#000"/>
+    </marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#FFF"/>
+  <g id="row1">
+    <text class="name" x="10" y="32">Заповнення</text>
+    <text class="name" x="10" y="54">прогалин</text>
+    <rect class="step" x="200" y="10" width="200" height="56" rx="4"/>
+    <text class="step-t" x="300" y="32">Незадоволені</text>
+    <text class="step-t" x="300" y="54">виборці</text>
+    <rect class="step" x="440" y="10" width="200" height="56" rx="4"/>
+    <text class="step-t" x="540" y="32">Нова партія там, де</text>
+    <text class="step-t" x="540" y="54">їх ніхто не представляє</text>
+    <rect class="step" x="680" y="10" width="200" height="56" rx="4"/>
+    <text class="step-t" x="780" y="32">Незадоволеність</text>
+    <text class="step-t" x="780" y="54">спадає</text>
+    <rect class="outcome" x="920" y="10" width="270" height="56" rx="4"/>
+    <text class="out-t" x="1055" y="32">Одноразова заміна партій;</text>
+    <text class="out-t" x="1055" y="54">система знову стала</text>
+    <path class="flow" d="M 400,38 L 440,38"/>
+    <path class="flow" d="M 640,38 L 680,38"/>
+    <path class="flow" d="M 880,38 L 920,38"/>
+  </g>
+  <g id="row2">
+    <text class="name" x="10" y="132">Згасання</text>
+    <text class="name" x="10" y="154">новизни</text>
+    <rect class="step" x="200" y="110" width="200" height="56" rx="4"/>
+    <text class="step-t" x="300" y="143">Нова партія</text>
+    <rect class="step" x="440" y="110" width="200" height="56" rx="4"/>
+    <text class="step-t" x="540" y="132">Приваблює виборців</text>
+    <text class="step-t" x="540" y="154">самою новизною</text>
+    <rect class="step" x="680" y="110" width="200" height="56" rx="4"/>
+    <text class="step-t" x="780" y="132">Привабливість меншає</text>
+    <text class="step-t" x="780" y="154">з кожними виборами</text>
+    <rect class="outcome" x="920" y="110" width="270" height="56" rx="4"/>
+    <text class="out-t" x="1055" y="132">Разом із заповненням прогалин:</text>
+    <text class="out-t" x="1055" y="154">повторюваний цикл нових партій</text>
+    <path class="flow" d="M 400,138 L 440,138"/>
+    <path class="flow" d="M 640,138 L 680,138"/>
+    <path class="flow" d="M 880,138 L 920,138"/>
+  </g>
+  <g id="row3">
+    <text class="name" x="10" y="232">Гроші йдуть</text>
+    <text class="name" x="10" y="254">за переможцем</text>
+    <rect class="step" x="200" y="210" width="200" height="56" rx="4"/>
+    <text class="step-t" x="300" y="243">Голоси</text>
+    <rect class="step" x="440" y="210" width="200" height="56" rx="4"/>
+    <text class="step-t" x="540" y="243">Спонсори</text>
+    <rect class="step" x="680" y="210" width="200" height="56" rx="4"/>
+    <text class="step-t" x="780" y="243">Привабливість</text>
+    <rect class="outcome" x="920" y="210" width="270" height="56" rx="4"/>
+    <text class="out-t" x="1055" y="232">Раптове домінування однієї</text>
+    <text class="out-t" x="1055" y="254">партії, яке важко подолати</text>
+    <path class="flow" d="M 400,238 L 440,238"/>
+    <path class="flow" d="M 640,238 L 680,238"/>
+    <path class="flow" d="M 880,238 L 920,238"/>
+    <path class="flow" d="M 780,266 L 780,288 L 300,288 L 300,266"/>
+  </g>
+  <g id="row4">
+    <text class="name" x="10" y="343">Укоріненість</text>
+    <rect class="step" x="200" y="310" width="200" height="56" rx="4"/>
+    <text class="step-t" x="300" y="343">Партія виживає</text>
+    <rect class="step" x="440" y="310" width="200" height="56" rx="4"/>
+    <text class="step-t" x="540" y="332">Віддані виборці</text>
+    <text class="step-t" x="540" y="354">й організація</text>
+    <rect class="step" x="680" y="310" width="200" height="56" rx="4"/>
+    <text class="step-t" x="780" y="343">Голоси</text>
+    <rect class="outcome" x="920" y="310" width="270" height="56" rx="4"/>
+    <text class="out-t" x="1055" y="332">Партії, що вижили, лишаються:</text>
+    <text class="out-t" x="1055" y="354">консолідація</text>
+    <path class="flow" d="M 400,338 L 440,338"/>
+    <path class="flow" d="M 640,338 L 680,338"/>
+    <path class="flow" d="M 880,338 L 920,338"/>
+    <path class="flow" d="M 780,366 L 780,388 L 300,388 L 300,366"/>
+  </g>
+  <g id="row5">
+    <text class="name" x="10" y="432">Ветерани</text>
+    <text class="name" x="10" y="454">(разовий поштовх)</text>
+    <rect class="push" x="200" y="410" width="200" height="56" rx="4"/>
+    <text class="step-t" x="300" y="432">Довіра до тих,</text>
+    <text class="step-t" x="300" y="454">хто воював</text>
+    <rect class="push" x="440" y="410" width="200" height="56" rx="4"/>
+    <text class="step-t" x="540" y="432">Разове додавання</text>
+    <text class="step-t" x="540" y="454">привабливості</text>
+    <rect class="push" x="680" y="410" width="200" height="56" rx="4"/>
+    <text class="step-t" x="780" y="432">В одній партії</text>
+    <text class="step-t" x="780" y="454">чи в кількох</text>
+    <rect class="outcome" x="920" y="410" width="270" height="56" rx="4"/>
+    <text class="out-t" x="1055" y="432">Від цього залежить, куди</text>
+    <text class="out-t" x="1055" y="454">потрапить система</text>
+    <path class="flow" d="M 400,438 L 440,438"/>
+    <path class="flow" d="M 640,438 L 680,438"/>
+    <path class="flow" d="M 880,438 L 920,438"/>
+  </g>
+</svg>

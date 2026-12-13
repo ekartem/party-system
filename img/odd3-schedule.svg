@@ -1,0 +1,93 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!-- Figure 2 of the model description, redrawn in plain words after overview/diagrams/odd3-schedule. White = version A; gray = added in B-F. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="1356" viewBox="0 0 740 1356">
+
+  <defs>
+    <style type="text/css"><![CDATA[
+      .label      { font: bold 20px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .annotation { font: italic 18px 'Times New Roman', Times, serif; }
+      .head       { font: italic 18px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .detail     { font: 16px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .attr       { font: 16px 'Times New Roman', Times, serif; }
+      .box-base   { fill: #FFF; stroke: #000; stroke-width: 1.5; }
+      .box-added  { fill: #E6E6E6; stroke: #000; stroke-width: 1.5; }
+      .band-added { fill: #E6E6E6; stroke: none; }
+      .frame      { fill: none; stroke: #000; stroke-width: 1.5; }
+      .rule       { stroke: #000; stroke-width: 1; }
+      .line       { stroke: #000; stroke-width: 1.5; fill: none; }
+      .arrow      { stroke: #000; stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    ]]></style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" markerUnits="userSpaceOnUse" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#000"/>
+    </marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#FFF"/>
+
+  <rect class="box-base" x="10" y="14" width="24" height="16" rx="0"/>
+  <text class="annotation" x="42" y="28">Version A (built)</text>
+  <rect class="box-added" x="10" y="42" width="24" height="16" rx="0"/>
+  <text class="annotation" x="42" y="56">Added in versions B–F</text>
+  <rect class="box-base" x="240" y="10" width="260" height="44" rx="22"/>
+  <text class="label" x="370" y="38">One campaign tick</text>
+  <path class="arrow" d="M370,54 L370,82"/>
+  <rect class="box-base" x="90" y="82" width="560" height="66" rx="3"/>
+  <text class="label" x="370" y="111">Explorers test positions in trial polls</text>
+  <text class="detail" x="370" y="131">parties do not move and no votes change</text>
+  <path class="arrow" d="M370,148 L370,176"/>
+  <rect class="box-base" x="90" y="176" width="560" height="106" rx="3"/>
+  <text class="label" x="370" y="205">Parties adapt their positions, each by its rule</text>
+  <text class="detail" x="370" y="225">hunter: keep heading if share rose, else turn · sticker: stay</text>
+  <text class="detail" x="370" y="245">aggregator: to own voters’ mean · predator: to the largest party</text>
+  <text class="detail" x="370" y="265">explorer: to the best polled position</text>
+  <path class="arrow" d="M370,282 L370,310"/>
+  <rect class="box-base" x="90" y="310" width="560" height="66" rx="3"/>
+  <text class="label" x="370" y="339">Citizens vote</text>
+  <text class="detail" x="370" y="359">each place votes for the party it finds most appealing</text>
+  <path class="arrow" d="M370,376 L370,404"/>
+  <polygon class="box-base" points="370,404 545,460 370,516 195,460"/>
+  <text class="label" x="370" y="454">Election?</text>
+  <text class="detail" x="370" y="476">every few ticks</text>
+  <text class="annotation" x="52" y="452">NO</text>
+  <text class="annotation" x="382" y="538">YES</text>
+  <path class="arrow" d="M370,516 L370,544"/>
+  <rect class="box-base" x="90" y="544" width="560" height="86" rx="3"/>
+  <text class="label" x="370" y="573">Update fitness and age</text>
+  <text class="detail" x="370" y="593">fitness: vote share smoothed; age: one election more</text>
+  <text class="detail" x="370" y="613">[B, D] appeals fade, [F] rootedness grows</text>
+  <path class="arrow" d="M370,630 L370,658"/>
+  <rect class="box-base" x="90" y="658" width="560" height="86" rx="3"/>
+  <text class="label" x="370" y="687">Record measures</text>
+  <text class="detail" x="370" y="707">volatility of Type A and B, effective number of parties,</text>
+  <text class="detail" x="370" y="727">largest party’s share, eccentricity, misery</text>
+  <path class="arrow" d="M370,744 L370,772"/>
+  <rect class="box-base" x="90" y="772" width="560" height="66" rx="3"/>
+  <text class="label" x="370" y="801">Update dissatisfaction</text>
+  <text class="detail" x="370" y="821">how far the nearest party is, smoothed over elections</text>
+  <path class="arrow" d="M370,838 L370,866"/>
+  <rect class="box-base" x="90" y="866" width="560" height="86" rx="3"/>
+  <text class="label" x="370" y="895">Party death</text>
+  <text class="detail" x="370" y="915">parties with fitness below the survival threshold die,</text>
+  <text class="detail" x="370" y="935">but at least two parties remain</text>
+  <path class="arrow" d="M370,952 L370,980"/>
+  <rect class="box-base" x="90" y="980" width="560" height="86" rx="3"/>
+  <text class="label" x="370" y="1009">Party birth</text>
+  <text class="detail" x="370" y="1029">one random place near the center of voters may give</text>
+  <text class="detail" x="370" y="1049">birth to a party [B: it gets a newness bonus]</text>
+  <path class="arrow" d="M370,1066 L370,1094"/>
+  <rect class="box-added" x="90" y="1094" width="560" height="86" rx="3"/>
+  <text class="label" x="370" y="1123">Sponsors move  [E]</text>
+  <text class="detail" x="370" y="1143">sponsors leave losing parties for</text>
+  <text class="detail" x="370" y="1163">the largest or the fastest-rising one</text>
+  <path class="arrow" d="M370,1180 L370,1208"/>
+  <rect class="box-added" x="90" y="1208" width="560" height="66" rx="3"/>
+  <text class="label" x="370" y="1237">Events at chosen elections  [C, D]</text>
+  <text class="detail" x="370" y="1257">the shock (once); veterans enter as parties or are co-opted</text>
+  <path class="arrow" d="M370,1274 L370,1302"/>
+  <rect class="box-base" x="240" y="1302" width="260" height="44" rx="22"/>
+  <text class="label" x="370" y="1330">End of the tick</text>
+  <path class="arrow" d="M195,460 L40,460 L40,1324 L240,1324"/>
+  <path class="arrow" d="M500,1324 L700,1324 L700,32 L500,32"/>
+  <text class="annotation" x="530" y="24">next tick</text>
+
+</svg>

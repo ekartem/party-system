@@ -1,0 +1,106 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!-- Figure 3 of the model description, redrawn in plain words after overview/diagrams/odd7-submodels. White = version A; gray = added in B-F. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1190" height="800" viewBox="0 0 1190 800">
+
+  <defs>
+    <style type="text/css"><![CDATA[
+      .label      { font: bold 20px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .annotation { font: italic 18px 'Times New Roman', Times, serif; }
+      .head       { font: italic 18px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .detail     { font: 16px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .attr       { font: 16px 'Times New Roman', Times, serif; }
+      .box-base   { fill: #FFF; stroke: #000; stroke-width: 1.5; }
+      .box-added  { fill: #E6E6E6; stroke: #000; stroke-width: 1.5; }
+      .band-added { fill: #E6E6E6; stroke: none; }
+      .frame      { fill: none; stroke: #000; stroke-width: 1.5; }
+      .rule       { stroke: #000; stroke-width: 1; }
+      .line       { stroke: #000; stroke-width: 1.5; fill: none; }
+      .arrow      { stroke: #000; stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    ]]></style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" markerUnits="userSpaceOnUse" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#000"/>
+    </marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#FFF"/>
+
+  <rect class="box-base" x="40" y="10" width="390" height="66" rx="3"/>
+  <text class="label" x="235" y="39">Валентність лідера  [A]</text>
+  <text class="detail" x="235" y="59">з п’яти рівнів, під час появи</text>
+  <path class="line" d="M430,43 L460,43"/>
+  <rect class="box-added" x="40" y="94" width="390" height="66" rx="3"/>
+  <text class="label" x="235" y="123">Бонус новизни  [B]</text>
+  <text class="detail" x="235" y="143">дається при появі; згасає з виборами</text>
+  <path class="line" d="M430,127 L460,127"/>
+  <rect class="box-added" x="40" y="178" width="390" height="66" rx="3"/>
+  <text class="label" x="235" y="207">Привабливість ветеранів  [D]</text>
+  <text class="detail" x="235" y="227">згасає з власною швидкістю</text>
+  <path class="line" d="M430,211 L460,211"/>
+  <rect class="box-added" x="40" y="262" width="390" height="66" rx="3"/>
+  <text class="label" x="235" y="291">Спонсори  [E]</text>
+  <text class="detail" x="235" y="311">додається за кожного спонсора</text>
+  <path class="line" d="M430,295 L460,295"/>
+  <rect class="box-added" x="40" y="346" width="390" height="66" rx="3"/>
+  <text class="label" x="235" y="375">Державне фінансування  [E]</text>
+  <text class="detail" x="235" y="395">додається понад певну частку голосів</text>
+  <path class="line" d="M430,379 L460,379"/>
+  <rect class="box-added" x="40" y="430" width="390" height="66" rx="3"/>
+  <text class="label" x="235" y="459">Укоріненість  [F]</text>
+  <text class="detail" x="235" y="479">повільно зростає з пережитими виборами</text>
+  <path class="line" d="M430,463 L460,463"/>
+  <path class="line" d="M460,43 L460,463"/>
+  <path class="arrow" d="M460,243 L490,243"/>
+  <rect class="box-base" x="490" y="22" width="24" height="16" rx="0"/>
+  <text class="annotation" x="522" y="36">Версія A (збудована)</text>
+  <rect class="box-added" x="490" y="50" width="24" height="16" rx="0"/>
+  <text class="annotation" x="522" y="64">Додають версії B–F</text>
+  <rect class="box-base" x="490" y="200" width="220" height="86" rx="3"/>
+  <text class="label" x="600" y="239">Привабливість</text>
+  <text class="detail" x="600" y="259">сума доданків</text>
+  <path class="arrow" d="M710,243 L760,243"/>
+  <rect class="box-base" x="760" y="60" width="420" height="66" rx="3"/>
+  <text class="label" x="970" y="89">Відстань</text>
+  <text class="detail" x="970" y="109">від ділянки до партії</text>
+  <path class="arrow" d="M970,126 L970,200"/>
+  <rect class="box-base" x="760" y="200" width="420" height="86" rx="3"/>
+  <text class="label" x="970" y="229">Вибір виборця</text>
+  <text class="detail" x="970" y="249">привабливість проти відстані;</text>
+  <text class="detail" x="970" y="269">кожен крок віддалення шкодить сильніше</text>
+  <path class="arrow" d="M970,286 L970,318"/>
+  <rect class="box-base" x="760" y="318" width="420" height="66" rx="3"/>
+  <text class="label" x="970" y="347">Найкраща партія для ділянки</text>
+  <text class="detail" x="970" y="367">ділянка голосує за найпривабливішу партію</text>
+  <path class="arrow" d="M970,384 L970,414"/>
+  <rect class="box-base" x="760" y="414" width="420" height="90" rx="3"/>
+  <text class="label" x="970" y="445">Частка голосів і пристосованість</text>
+  <text class="detail" x="970" y="465">пристосованість – частка голосів,</text>
+  <text class="detail" x="970" y="485">згладжена за виборами</text>
+  <path class="arrow" d="M970,504 L970,519 L640,519 L640,534"/>
+  <path class="arrow" d="M970,519 L1010,519 L1010,534"/>
+  <rect class="box-base" x="470" y="534" width="340" height="82" rx="3"/>
+  <text class="label" x="640" y="561">Зникнення партії</text>
+  <text class="detail" x="640" y="581">якщо пристосованість нижче</text>
+  <text class="detail" x="640" y="601">порогу виживання</text>
+  <rect class="box-added" x="840" y="534" width="340" height="82" rx="3"/>
+  <text class="label" x="1010" y="561">Спонсори переходять  [E]</text>
+  <text class="detail" x="1010" y="581">залишають партії, що програють, заради</text>
+  <text class="detail" x="1010" y="601">найбільшої або найшвидше зростаючої</text>
+  <path class="arrow" d="M1010,616 L1010,656 L20,656 L20,295 L40,295"/>
+  <text class="annotation" x="490" y="648">зворотний зв’язок: гроші йдуть за переможцем</text>
+  <rect class="box-base" x="10" y="688" width="316.1" height="102" rx="3"/>
+  <text class="label" x="168.05" y="725">Незадоволеність ділянки</text>
+  <text class="detail" x="168.05" y="745">як далеко найближча партія,</text>
+  <text class="detail" x="168.05" y="765">згладжено за виборами</text>
+  <path class="arrow" d="M326,739 L366,739"/>
+  <rect class="box-base" x="366.1" y="688" width="457.8" height="102" rx="3"/>
+  <text class="label" x="595" y="715">Шанс народження</text>
+  <text class="detail" x="595" y="735">вищий там, де незадоволеність висока</text>
+  <text class="detail" x="595" y="755">і громадян багато; одна випадкова ділянка</text>
+  <text class="detail" x="595" y="775">біля центру виборців, раз на вибори</text>
+  <path class="arrow" d="M823,739 L863,739"/>
+  <rect class="box-base" x="863.9" y="688" width="316.1" height="102" rx="3"/>
+  <text class="label" x="1021.95" y="725">Нова партія там</text>
+  <text class="detail" x="1021.95" y="745">правило – з набору правил,</text>
+  <text class="detail" x="1021.95" y="765">валентність випадкова; [B] бонус новизни</text>
+
+</svg>

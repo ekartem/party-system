@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Party System After Martial Law · Model description</title>
+<style>
+:root { color-scheme: light; --canvas:#f1e9dd; --paper:#fffdf8; --ink:#322a24; --muted:#7b6a5c;
+--accent:#8b3a2b; --accent-dark:#642519; --accent-soft:#f4e3d9; --line:#ddd0be; --link:#2f6a72;
+--focus:#1f5c64; --shadow:0 18px 48px rgba(78,51,36,0.13); }
+* { box-sizing: border-box; }
+html { min-width: 320px; background: var(--canvas); }
+body { margin:0; color:var(--ink); background: radial-gradient(circle at 12% 7%, rgba(255,255,255,0.92), transparent 29rem),
+radial-gradient(circle at 88% 24%, rgba(203,152,131,0.24), transparent 27rem), var(--canvas);
+font-family: Aptos, Calibri, "Segoe UI", Arial, sans-serif; font-size:19px; line-height:1.6; overflow-wrap: break-word; }
+.site-bar { width:min(1080px, calc(100% - 32px)); margin:20px auto 0; display:flex; align-items:center;
+justify-content:space-between; gap:14px; color:var(--muted); font-size:0.82rem; }
+.site-bar > a { flex:none; color:var(--accent-dark); font-weight:700; white-space:nowrap; text-decoration:none; }
+.site-bar > a:hover { color:var(--link); }
+.site-label { flex:1 1 auto; text-align:center; letter-spacing:0.04em; }
+.lang-switch { display:inline-flex; flex:none; gap:3px; padding:3px; margin-left:auto; background:#ffffff;
+border:1px solid var(--line); border-radius:999px; box-shadow:0 2px 6px rgba(78,51,36,0.10); }
+.lang-opt { display:inline-flex; min-width:58px; min-height:30px; align-items:center; justify-content:center;
+padding:0 13px; color:var(--accent-dark); border-radius:999px; font-size:0.75rem; font-weight:800;
+letter-spacing:0.08em; line-height:1.1; text-transform:uppercase; text-decoration:none; }
+.lang-opt:hover { background:var(--accent-soft); }
+.lang-opt[aria-current] { color:#ffffff; background:var(--accent); }
+a:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+main.document { width:min(1080px, calc(100% - 32px)); margin:16px auto 34px; padding:64px 76px 80px;
+background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); }
+h1,h2,h3 { text-wrap:balance; }
+h1 { margin:0 0 18px; color:var(--accent-dark); font-family:Georgia,"Times New Roman",serif;
+font-size:clamp(1.8rem, 4vw, 2.45rem); font-weight:500; line-height:1.14; letter-spacing:-0.025em; }
+.doc-byline { display:grid; gap:2px; margin:0 0 32px; padding:0 0 16px; color:var(--muted);
+border-bottom:1px solid var(--line); font-size:0.85rem; line-height:1.45; }
+.doc-byline .byline-name { color:var(--ink); font-size:0.95rem; font-weight:700; }
+.doc-byline .byline-copy { margin-top:4px; font-size:0.78rem; }
+a { color:var(--link); text-underline-offset:0.15em; overflow-wrap:anywhere; }
+h2 { margin:46px 0 15px; padding-top:10px; color:var(--accent-dark); font-size:1.4rem; line-height:1.25; border-top:1px solid var(--line); }
+p { margin:0 0 0.92em; }
+h3 { margin:30px 0 10px; color:#96503f; font-size:1.13rem; line-height:1.3; }
+ul,ol { margin:0.4em 0 1.05em; padding-left:1.55em; }
+li { margin:0.3em 0; }
+strong { color:#4a352b; }
+code { padding:0.1em 0.34em; color:#7a3225; background:#f5e7e0; border-radius:4px;
+font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace; font-size:0.84em; }
+figure { margin:32px 0 26px; padding:15px; background:#ffffff; border:1px solid var(--line); border-radius:11px; break-inside:avoid; }
+figure a { display:block; }
+figure img { display:block; max-width:100%; width:100%; height:auto; margin:0 auto; }
+figcaption { margin-top:13px; color:var(--muted); font-size:0.88rem; line-height:1.45; }
+figcaption b { color:var(--ink); }
+.table-wrap { width:100%; margin:12px 0 30px; overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:0.9rem; line-height:1.42; }
+thead { background:var(--accent-soft); }
+th,td { padding:10px 11px; vertical-align:top; text-align:left; border:1px solid var(--line); }
+th { color:var(--accent-dark); font-weight:700; }
+tbody tr:nth-child(even) { background:#fbf6f1; }
+.references p { padding-left:1.6em; text-indent:-1.6em; }
+.doc-links a { display:block; margin:0 0 14px; padding:18px 20px; background:#ffffff; border:1px solid var(--line);
+border-radius:11px; font-weight:700; color:var(--accent-dark); text-decoration:none; }
+.doc-links a:hover { background:var(--accent-soft); }
+.page-footer { width:min(1080px, calc(100% - 32px)); margin:0 auto 30px; color:var(--muted); text-align:center; font-size:0.78rem; line-height:1.5; }
+@media (max-width:760px) {
+body { font-size:17px; }
+.site-bar { margin-top:14px; flex-wrap:wrap; justify-content:space-between; gap:10px; }
+.site-label { display:none; }
+main.document { width:100%; margin:12px 0 0; padding:36px 20px 56px; border-inline:0; border-radius:0; }
+figure { margin-inline:-8px; padding:9px; }
+th,td { padding:7px 6px; }
+}
+@media print {
+@page { size:A4; margin:18mm 17mm 20mm; }
+html,body { background:#ffffff; } body { color:#000000; font-size:10.5pt; line-height:1.42; }
+.site-bar,.page-footer { display:none; }
+main.document { width:auto; margin:0; padding:0; border:0; box-shadow:none; }
+h2,h3 { break-after:avoid; } figure { padding:0; border:0; } a { color:inherit; text-decoration:none; }
+}
+</style>
+</head>
+<body>
+  <nav class="site-bar" aria-label="Document navigation">
+    <a href="index.html">← Overview</a>
+    <span class="site-label">Model description · Party System After Martial Law</span>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <a class="lang-opt" href="party-system-model-description_en.html" hreflang="en" lang="en" title="English" aria-current="page">EN</a>
+      <a class="lang-opt" href="party-system-model-description_ua.html" hreflang="uk" lang="uk" title="Українська">UA</a>
+    </div>
+  </nav>
+  <main class="document">
+<h1>Party System After Martial Law · Model description</h1>
+<p class="doc-byline">
+<span class="byline-name">Artem Serdyuk</span>
+<span class="byline-affil">Zhytomyr Polytechnic State University · National University of Kyiv-Mohyla Academy · <a href="mailto:a.serdiuk@ukma.edu.ua">a.serdiuk@ukma.edu.ua</a></span>
+<span class="byline-copy">December 2026 · © 2026 Artem Serdyuk. All rights reserved.</span>
+</p>
+<p>This description refers to version A, the base, of the model file <code>party-system.nlogox</code> (NetLogo 7.0.4), as built and checked on 12 December 2026. It draws on the model’s code and Info tab, the record of its verification and the list of its mechanisms. Version B (the newness bonus) was added and checked on 13 December 2026; with its switch off it gives exactly the results of version A. Versions C to F are planned. Versions B to F are described mainly in the section on model extensions. No experiment on the research questions has been run, so this document reports how the model works and how it was checked, not experimental results. The model can be <a href="model.html?disableAnalytics">run in the browser</a> (web version 1.1.0, which contains version A only).</p>
+<h2>What the model is for</h2>
+<p>The model is an agent-based model of a party system: voters and parties follow simple rules, and the number, positions and life spans of parties emerge from their interactions. It is the tool for a study of the party system of the Ukrainian type after martial law. The study asks whether the first election after martial law replaces the parties once or starts a repeating cycle of breakthroughs by new parties, whether veterans stop or feed that cycle, whether sponsors’ money speeds it up, and which long-run regimes appear.</p>
+<p>The model starts from the hypothetical party system of Michael Laver and Ernest Sergenti (2012), not from the real Ukrainian parties of 2019. Its conclusions will therefore describe a type of party system. They are not a forecast for Ukraine. Ukrainian data, such as the “electoral cataclysms” of 2014 and 2019 described by the Razumkov Centre (2020), serve as patterns the model should be able to reproduce.</p>
+<p>The model is built in versions, and each adds one mechanism to the one before it. Version A reproduces the main mechanisms of the dynamic model of Laver and Sergenti (2012, chapters 6 and 9): voters weigh the distance to a party against the appeal of its leader, parties adapt their policy positions, weak parties die and dissatisfied voters found new ones. Its code is rewritten from Thomas Mustillo’s NetLogo version of the Laver and Sergenti baseline (Mustillo, 2026), which is released under the MIT License. The turnout part of Mustillo’s model is removed; party fitness, death, birth and leader valence are added as the book describes them. The book’s original NetLogo files were used only to check behavior.</p>
+<h2>The world</h2>
+<figure><a href="img/odd2-entities-scales.svg"><img src="img/odd2-entities-scales.svg" alt="Figure 1"></a><figcaption><b>Figure 1.</b> What the model is made of: places on the map, parties, sponsors, the whole model and its scales. White: version A; gray: what versions B to F add (B is built, C to F are planned).</figcaption></figure>
+<p>The world is a map of political views: left to right, economic policy; bottom to top, social policy. The map is divided into small squares (patches). Distances on it are measured in units of voter spread: one unit is one standard deviation of a fixed reference normal distribution of voters.</p>
+<p>Citizens live on the patches and never move. A patch holds a number of citizens who share the same position. Together they form two camps, a left one and a right one. The sliders <code>camp-offset</code>, <code>camp-size-ratio</code> and <code>camp-spread</code> set how far the camps are from the middle, how much larger the left camp is than the right one, and how widely each camp is spread.</p>
+<p>Parties are the only agents that move. A party has a position, a decision rule, a leader valence, a vote share, a fitness and an age (the number of elections it has survived).</p>
+<p>Time runs in campaign ticks, and an election follows every few ticks (<code>campaign-ticks</code>). Results are recorded at elections.</p>
+<p>Design decisions:</p>
+<ul><li>Citizens never move; only the parties change (their positions, their number and which of them exist). This is the book’s assumption.</li><li>There are two camps because version C needs them: its shock merges the camps into one, which stands for the end of the division between pro-Western and pro-russian voters. With a zero offset, the two camps form one.</li></ul>
+<h2>One campaign tick and one election</h2>
+<figure><a href="img/odd3-schedule.svg"><img src="img/odd3-schedule.svg" alt="Figure 2"></a><figcaption><b>Figure 2.</b> One campaign tick and one election. White: version A; gray: what versions B to F add (B is built).</figcaption></figure>
+<p>On every campaign tick, three things happen in this order. Explorer parties run trial polls. Every party then adapts its position by its rule. Finally, citizens vote: each patch gives its votes to the party its citizens find most appealing.</p>
+<p>On an election tick, five steps follow. Each party updates its fitness and its age. The model records its measures. Each patch updates its citizens’ dissatisfaction. Parties whose fitness is below the survival threshold die. Finally, a new party may appear.</p>
+<p>Design decisions:</p>
+<ul><li>A vote on a campaign tick works like an opinion poll: parties see their share and react to it, but only elections count for fitness, death and birth. Parties thus have a campaign between elections in which to adapt, as in chapter 6 of the book.</li></ul>
+<h2>Voter choice: party position and leader</h2>
+<figure><a href="img/odd7-submodels.svg"><img src="img/odd7-submodels.svg" alt="Figure 3"></a><figcaption><b>Figure 3.</b> Party appeal, voter choice, fitness, party death and party birth. White: version A; gray: what versions B to F add (B is built).</figcaption></figure>
+<p>Citizens on each patch vote for the party they find most appealing. Appeal has two parts. The first depends on how close the party’s position is to theirs: the farther the party, the lower its appeal, and each further step away costs more than the one before. The second is the appeal of the party leader, which does not depend on position. Political science calls it valence (Stokes, 1963, as cited in Laver and Sergenti, 2012, ch. 9). The slider <code>valence-lambda</code> sets how much the second part weighs against the first. With a weight of zero, everyone votes for the nearest party.</p>
+<p>Design decisions:</p>
+<ul><li>A party gets its valence when it appears, and the valence never changes. This is how the book does it. Later versions add to valence their own appeal, which changes over time: newness (B), veterans (D), sponsors (E) and rootedness (F).</li><li>By default, position weighs more than the leader: the weight of the leader is the middle of the range the book explores.</li><li>Everyone votes.</li></ul>
+<h2>How parties move</h2>
+<p>Each party follows one of five decision rules from Laver and Sergenti (2012):</p>
+<ul><li>A <strong>hunter</strong> keeps its heading if its vote share has risen since the last count. Otherwise it turns around and picks a new heading, roughly opposite to the old one. Then it takes a small step.</li><li>A <strong>sticker</strong> never moves.</li><li>An <strong>aggregator</strong> moves to the mean position of its own voters.</li><li>A <strong>predator</strong> steps toward the largest party, unless it is the largest party itself.</li><li>An <strong>explorer</strong> tries random positions nearby in trial polls and moves to the best one. The polls change nothing except the explorer’s memory of its best position.</li></ul>
+<p>A new party draws its rule at random from the chosen set of rules (<code>rule-mix</code>).</p>
+<p>Design decisions:</p>
+<ul><li>By default, the set holds all five rules, as in chapters 7 to 9 of the book. The three rules of chapter 6 (hunter, aggregator, sticker) are used for the check against the book. The research plan keeps a hunters-only mix as a robustness check.</li><li>An explorer runs one trial poll per campaign tick by default. It thus tests about as many positions between elections as the explorer of the book.</li></ul>
+<h2>Fitness and party death</h2>
+<p>Fitness is a party’s vote share smoothed over several elections: each new result is added to the earlier ones, and the earlier ones are gradually forgotten. The slider <code>fitness-memory</code> sets how slowly they are forgotten. With no memory, fitness is the latest result; with a long memory, a party lives mostly on its past (Laver and Sergenti, 2012, eq. 6.1).</p>
+<p>A party whose fitness falls below the survival threshold dies. The vote share it had at its last election enters Type A volatility (see the section on what is read off a run).</p>
+<p>Design decisions:</p>
+<ul><li>A party is judged by its fitness, not by its last election, so that one bad election does not kill it.</li><li>The survival threshold is 5 percent, a choice of this study; chapter 6 of the book uses 10 percent.</li><li>Parties die in random order, and deaths stop when two parties are left.</li></ul>
+<h2>Dissatisfaction and party birth</h2>
+<p>After each election, each patch updates its citizens’ dissatisfaction: how far the nearest party is from them. Like fitness, dissatisfaction is smoothed over several elections (<code>misery-memory</code>; Laver and Sergenti, 2012, eq. 6.2).</p>
+<p>Then one random patch near the center of the voters may give birth to a new party. The chance is higher where dissatisfaction is higher and where more citizens live; the slider <code>birth-beta</code> scales it up or down. The new party appears on that patch, draws a rule and a valence at random, and starts with a fitness equal to the average share per party.</p>
+<p>Nobody sets the number of parties. It emerges from the balance between births, which dissatisfaction drives, and deaths, which the survival threshold drives.</p>
+<p>Design decisions:</p>
+<ul><li>The chance of birth counts the citizens on the patch, as the book’s code does; the book’s text mentions only dissatisfaction. Without this, new parties would appear at almost every election at the edges of the map, where few citizens live but dissatisfaction is high.</li><li>Parties are born only near the center of the voters, as in the book’s text.</li><li>A new party’s starting fitness follows the book’s code; the book’s text does not give it.</li></ul>
+<h2>Starting state</h2>
+<p>By default, the system grows from one party placed at random near the middle of the map, as in the book. Parties are born and die, and after a while their number settles. Only then do the later versions switch on a new mechanism.</p>
+<p>With <code>start-with-one-party?</code> off, the model starts from a set of parties given by the sliders <code>hunters</code>, <code>stickers</code>, <code>aggregators</code>, <code>predators</code> and <code>explorers</code>. This start serves only to check the model.</p>
+<h2>What is read off a run</h2>
+<p>The model records its measures at every election:</p>
+<ul><li><strong>Type A volatility</strong>: the share of the vote that moves because parties enter or leave between two elections. <strong>Type B volatility</strong>: the share that moves among parties present at both elections. Together they make up the Pedersen index of electoral volatility (Powell and Tucker, 2014).</li><li><strong>Effective number of parties</strong>: the number of parties weighted by their size. Two equal parties give 2; one large party and several small ones give less than the number of parties (Laakso and Taagepera, 1979).</li><li><strong>Share of the largest party.</strong></li><li><strong>Mean eccentricity</strong>: how far, on average, the parties are from the center of the voters.</li><li><strong>Voter misery</strong>: how far, on average, the nearest party is from the citizens.</li><li><strong>Median age at death</strong>: the median number of elections survived by parties that have died.</li></ul>
+<p>Design decisions:</p>
+<ul><li>The main measure for the first three questions is Type A volatility, because these questions are about new parties coming in and old ones leaving, and this is what it measures.</li><li>It will be read over 30 elections after the event, not at one election. In a single election, often no party enters or leaves, and chance outweighs the effect.</li><li>The share of the largest party is a secondary measure: it shows whether one party dominates.</li></ul>
+<h2>Using the model</h2>
+<p>The model can be <a href="model.html?disableAnalytics">run in the browser</a> or <a href="web/party-system_en.nlogox">downloaded for NetLogo</a>; the interface is the same in both. Both contain version A only (web version 1.1.0): version B exists in the working model but is not published. A short explanation stands under each group of controls, each plot and the world. The buttons are at the top left. Press <strong>setup</strong>, then <strong>go</strong> to run the model or <strong>go once</strong> to run one campaign tick. After each change of settings, press <strong>setup</strong> again.</p>
+<p><strong>The controls</strong> are gathered in labeled groups, in two columns to the left of the world; the start group spans both columns below the others:</p>
+<ul><li><strong>Voters: two camps</strong>: <code>camp-offset</code>, <code>camp-size-ratio</code> and <code>camp-spread</code>.</li><li><strong>Voter choice</strong>: <code>valence-lambda</code>, the weight of the leader.</li><li><strong>Party rules</strong>: <code>rule-mix</code>, and the explorers’ <code>explore-radius</code> and <code>explorer-polls</code>.</li><li><strong>Start (Mustillo’s check only)</strong>: <code>start-with-one-party?</code> and the number of parties of each rule for the other start.</li><li><strong>Elections and party death</strong>: <code>campaign-ticks</code>, <code>party-death?</code>, <code>survival-threshold</code> and <code>fitness-memory</code>.</li><li><strong>Party birth</strong>: <code>party-birth?</code>, <code>misery-memory</code> and <code>birth-beta</code>.</li></ul>
+<p>Default values: the survival threshold is the study’s choice; the others are the middle points of the ranges the book explores. The exceptions are the misery memory and the birth parameter (the book’s fixed values) and the explore radius (the book’s chapter 9 value).</p>
+<p><strong>The world</strong> is in the middle: a map of political views. The lighter a patch, the more voters live there; the two light spots are the two camps. Each mark is a party, and its color and shape show its rule: violet arrow, hunter (it points where the party moves); yellow square, sticker; green circle, aggregator; red triangle, predator; blue star, explorer. A larger mark means a more appealing leader. A note under the world explains briefly what it shows.</p>
+<p><strong>map-shows</strong> is the list under the world. It changes what the shades of gray show, and the map is repainted after each election:</p>
+<ul><li><strong>voters</strong>: where the voters live; the shades are chosen so that thinly populated places stay visible;</li><li><strong>dissatisfaction</strong>: the lighter, the farther the nearest party is from the voters;</li><li><strong>new-party chance</strong>: where a new party is most likely to appear: where many voters are dissatisfied, inside the area where parties are born.</li></ul>
+<p>This list changes only the display and has no effect on how the model works.</p>
+<p><strong>To the right of the world</strong> are the monitors (elections, parties, ENP, largest share, eccentricity, misery, median party age at death) and three plots: number of parties and effective number of parties; Type A and Type B volatility; share of the largest party. The plots record values only at elections.</p>
+<p><strong>Things to try.</strong> In the <a href="model.html?disableAnalytics">web version</a>, raise the survival threshold and watch the number of parties fall. Set the fitness memory to zero, so that parties die after their first bad election, then to its highest value. Change the weight of the leader and compare the vote shares of parties with strong and weak leaders. Compare the hunters-only mix with the five-rule mix.</p>
+<h2>Verification</h2>
+<p>Version A was checked in seven ways, with runs without the interface. The data, the analysis scripts and the experiment files are kept with the model.</p>
+<p><strong>It runs.</strong> The check was whether runs finish without errors and whether the vote shares of all parties add up to 1 at every election. There were no errors, and the shares always added up to 1.</p>
+<p><strong>It matches Mustillo’s model.</strong> The model was compared with Mustillo’s model (Mustillo, 2026) at full turnout, with birth, death and valence switched off. Where there is no randomness after the start, the positions and vote shares of all parties agreed exactly. In random runs, no statistically significant differences in the mean measures were found; exact agreement is impossible there, because the random numbers come in a different order.</p>
+<p><strong>It matches the book.</strong> The number of parties and the effective number of parties at several survival thresholds were compared with chapter 6 of the book, and the vote shares of parties with leaders of different valence with chapter 9. The model’s values are close to the book’s (the book’s values were read from its figures by eye).</p>
+<p>One difference needed a closer look: hunters died younger in the model than in the book. The way of counting explains most of the gap. The book averages over different fitness memories, and in short runs long-lived parties are still alive and are not counted. No change to the model was needed.</p>
+<p><strong>It is reproducible.</strong> Two runs with the same random seed agreed completely, down to the state of every party at every tick.</p>
+<p><strong>How long it takes to settle.</strong> The check was after how many elections the number of parties and the effective number of parties settle around their long-run levels. The system settles before the later versions switch on a new mechanism, and new parties appear about as often as in the book.</p>
+<p><strong>How large chance is.</strong> Pairs of runs with the same settings and different random seeds were compared to find the noise floor: the difference that chance alone almost never exceeds. Over a few elections, often no party enters or leaves, so Type A volatility over a short stretch depends too much on chance. For this reason the main measures are read over 30 elections.</p>
+<p><strong>Run time.</strong> A run takes one to two minutes; explorers’ trial polls take most of the time.</p>
+<p>What was not checked: chapter 6 of the book was compared at one set of the other parameters, not over the book’s full sampling; the window over which the book counted age at death is unknown; the hunters-only mix has not been run; the noise floor was measured only for the default settings and for the book’s survival threshold.</p>
+<h2>Model extensions</h2>
+<figure><a href="img/odd1-purpose-versions.svg"><img src="img/odd1-purpose-versions.svg" alt="Figure 4"></a><figcaption><b>Figure 4.</b> Model versions in build order and the research question each serves. White: built; gray: planned.</figcaption></figure>
+<p>In version A, nothing helps a new party win except its position and its leader. Each later version answers one thing the base version lacks, and each has its own switch. Version B is built and checked in the working model, but it is not in the published <a href="model.html?disableAnalytics">web version</a>; versions C to F are planned.</p>
+<div class="table-wrap"><table><thead><tr><th>Version</th><th>What it adds</th><th>Question</th></tr></thead><tbody><tr><td>B. Newness</td><td>An appeal bonus at birth that fades with each election survived (Sikk, 2012)</td><td>Q1</td></tr><tr><td>C. Shock</td><td>At a chosen election, the two voter camps merge into one, and parties at the pole that has vanished are removed</td><td>Q1</td></tr><tr><td>D. Veterans</td><td>A second appeal with its own speed of fading, held by new parties or by existing parties that co-opt veterans (Daly, 2022; Fedorenko and Umland, 2022)</td><td>Q2</td></tr><tr><td>E. Sponsors</td><td>A small fixed number of sponsors, each backing one party and able to move; state funding above a vote threshold (Hale, 2015; Kudelia and Kuzio, 2015)</td><td>Q3</td></tr><tr><td>F. Rootedness</td><td>An appeal that grows slowly with each election survived (Haughton and Deegan-Krause, 2015)</td><td>Q4</td></tr></tbody></table></div>
+<p><strong>Newness</strong> supplies the advantage of being new that version A lacks. Allan Sikk (2012) argues that some successful new parties sell newness itself. Tim Haughton and Kevin Deegan-Krause (2015) describe a cycle in which newcomers gain voters quickly and lose them just as quickly to newer parties. Together with gap filling by new parties, which version A already has, fading newness is expected to produce a repeating cycle.</p>
+<p><strong>The shock</strong> stands for the end of the division between pro-Western and pro-russian voters and the ban on pro-russian parties. It separates a one-off wave of new parties from a lasting cycle.</p>
+<p><strong>Veterans</strong> add a one-off injection of appeal. War-earned credibility (voters’ trust in those who fought) comes from Sarah Zukerman Daly (2022) and from a survey experiment in which a candidate’s military service helped some candidates under some conditions (McDermott and Panagopoulos, 2015). Co-optation (existing parties putting veterans on their lists) follows the Ukrainian experience of 2014–2019 described by Kostiantyn Fedorenko and Andreas Umland (2022). None of these studies measures how long this trust lasts, so its duration can only be varied.</p>
+<p><strong>Sponsors</strong> represent patronal politics, in which politicians and business gather around whoever is expected to win (Hale, 2015), and parties that live on a patron’s money (Kudelia and Kuzio, 2015). They are the only part of patronal politics in this model; politicians who switch parties, patron-client networks and the presidency are left for a possible second model.</p>
+<p><strong>Rootedness</strong> stands for the loyal voters and organization a party gains over time. Rootedness will be switched on and off only in experiment 5, the map of regimes.</p>
+<p>Each version, with its switch off, must give exactly the results of the version before it, and switched on it must move its main measure beyond the noise floor of the current model. The research plan expects three things, stated here as hypotheses. First, a cycle appears only where newness fades faster than the system fills its gaps, and the boundary between settling and cycling is sharp. Second, sponsors deepen the cycle rather than create it, or tip the system into dominance when they move to the largest party. Third, dominance is sticky: breaking it takes a larger push than creating it.</p>
+<p>The main measures will be read over 30 elections, starting from the third after the event (the shock or the veterans’ entry, which comes just before the first election after martial law): mean Type A volatility for the first three questions, and the shares of runs in each regime for the fourth. A longer horizon will show whether an effect lasts. A regime counts as the dominance of one party when the largest party holds a large share of the vote in almost all elections of the main window. Each history is first grown until the system settles, and only then is a new mechanism switched on; the survival threshold is the same as in the default settings. Levels, numbers of runs, the bar for dominance and verdict rules are set in a separate experiment table, approved on 13 December 2026.</p>
+<p>Left out of this model: electoral rules other than the survival threshold, regions, voters abroad, voters who influence each other, a new issue dimension created by the war, and government formation.</p>
+<h2>Divergences and open points</h2>
+<p>Version A differs from the book and from Mustillo’s model in these points:</p>
+<ol><li><strong>No comfort threshold.</strong> In chapters 7 to 9 of the book, hunters, predators and explorers stop moving while their vote share is above a comfort threshold. Version A leaves this out, which may explain part of the differences from chapter 9.</li><li><strong>The predator</strong> moves toward the largest party, as in Mustillo’s code; in the book, it attacks the nearest larger party.</li><li><strong>The aggregator</strong> jumps straight to the mean position of its voters, as in Mustillo’s code; in the book, it moves there at a limited speed.</li><li><strong>Explorers</strong> run one trial poll per campaign tick by default, not Mustillo’s eight (see the section on how parties move).</li><li><strong>The chance of birth</strong> includes the location’s share of citizens, as in the book’s code; the book’s text mentions only the birth parameter and misery. Without this factor, new parties would appear at almost every election at the edges of the voter distribution.</li><li><strong>A new party’s starting fitness</strong> is one divided by the number of parties, as in the book’s code; the text does not say.</li><li><strong>The birth area</strong> is a circle of 3 policy units around the voter centroid, as in the book’s text; the book’s code centers it on the middle of the space. With unequal camps, the two points differ by about 0.15 policy units.</li><li><strong>Volatility</strong> is given as shares from 0 to 1, not as percentages.</li></ol>
+<h2>What the model can and cannot tell</h2>
+<p>Version A is a checked base. In it, the number of parties, how long they live and the volatility of the vote arise from voters’ choices and from the way parties adapt. It reproduces the main mechanisms of the published model on which it is built.</p>
+<p>Version A does not yet answer the research questions: the mechanisms they need come in versions B to F. Version B is built, but no experiment has been run with it yet.</p>
+<p>When all versions are built, the model is meant to show under which conditions a party system of this type settles, goes through repeated cycles of new parties, or falls under the dominance of one party. It will not predict who wins an election in Ukraine.</p>
+<h2>References</h2>
+<div class="references"><p>Daly, S. Z. (2022). <em>Violent victors: Why bloodstained parties win postwar elections</em>. Princeton University Press.</p></div>
+<div class="references"><p>Fedorenko, K., &amp; Umland, A. (2022). Between frontline and parliament: Ukrainian political parties and irregular armed groups in 2014–2019. <em>Nationalities Papers</em>, 50(2), 237–261. <a href="https://doi.org/10.1017/nps.2021.20">https://doi.org/10.1017/nps.2021.20</a></p></div>
+<div class="references"><p>Hale, H. E. (2015). <em>Patronal politics: Eurasian regime dynamics in comparative perspective</em>. Cambridge University Press.</p></div>
+<div class="references"><p>Haughton, T., &amp; Deegan-Krause, K. (2015). Hurricane season: Systems of instability in Central and East European party politics. <em>East European Politics and Societies</em>, 29(1), 61–80. <a href="https://doi.org/10.1177/0888325414566072">https://doi.org/10.1177/0888325414566072</a></p></div>
+<div class="references"><p>Kudelia, S., &amp; Kuzio, T. (2015). Nothing personal: Explaining the rise and decline of political machines in Ukraine. <em>Post-Soviet Affairs</em>, 31(3), 250–278. <a href="https://doi.org/10.1080/1060586X.2014.920985">https://doi.org/10.1080/1060586X.2014.920985</a></p></div>
+<div class="references"><p>Laakso, M., &amp; Taagepera, R. (1979). “Effective” number of parties: A measure with application to West Europe. <em>Comparative Political Studies</em>, 12(1), 3–27.</p></div>
+<div class="references"><p>Laver, M., &amp; Sergenti, E. (2012). <em>Party competition: An agent-based model</em>. Princeton University Press.</p></div>
+<div class="references"><p>McDermott, M. L., &amp; Panagopoulos, C. (2015). Be all that you can be: The electoral impact of military service as an information cue. <em>Political Research Quarterly</em>, 68(2), 293–305. <a href="https://doi.org/10.1177/1065912915572151">https://doi.org/10.1177/1065912915572151</a></p></div>
+<div class="references"><p>Mustillo, T. (2026). Party competition with costly voting. <em>Journal of Artificial Societies and Social Simulation</em>, 29(3), 4. <a href="https://doi.org/10.18564/jasss.6117">https://doi.org/10.18564/jasss.6117</a></p></div>
+<div class="references"><p>Powell, E. N., &amp; Tucker, J. A. (2014). Revisiting electoral volatility in post-communist countries: New data, new results and new approaches. <em>British Journal of Political Science</em>, 44(1), 123–147. <a href="https://doi.org/10.1017/S0007123412000531">https://doi.org/10.1017/S0007123412000531</a></p></div>
+<div class="references"><p>Razumkov Centre. (2020). Партійна система України після 2019 р.: особливості та перспективи розвитку [Ukraine’s party system after 2019: Features and prospects]. <em>Національна безпека і оборона</em>, (3–4).</p></div>
+<div class="references"><p>Sikk, A. (2012). Newness as a winning formula for new political parties. <em>Party Politics</em>, 18(4), 465–486. <a href="https://doi.org/10.1177/1354068810389631">https://doi.org/10.1177/1354068810389631</a></p></div>
+<div class="references"><p>Stokes, D. E. (1963). Spatial models of party competition. <em>American Political Science Review</em>, 57(2), 368–377.</p></div>
+<div class="references"><p>Wilensky, U. (1999). <em>NetLogo</em>. Center for Connected Learning and Computer-Based Modeling, Northwestern University. <a href="http://ccl.northwestern.edu/netlogo/">http://ccl.northwestern.edu/netlogo/</a></p></div>
+  </main>
+  <footer class="page-footer">Artem Serdyuk · Zhytomyr Polytechnic State University · National University of Kyiv-Mohyla Academy · December 2026</footer>
+</body>
+</html>

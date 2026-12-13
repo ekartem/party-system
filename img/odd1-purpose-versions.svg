@@ -1,0 +1,122 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!-- ODD 1. Purpose: model versions in build order and the question each serves. White = built; gray = planned. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1030" height="784" viewBox="0 0 1030 784">
+
+  <defs>
+    <style type="text/css"><![CDATA[
+      .label      { font: bold 20px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .annotation { font: italic 18px 'Times New Roman', Times, serif; }
+      .head       { font: italic 18px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .detail     { font: 16px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .attr       { font: 16px 'Times New Roman', Times, serif; }
+      .box-base   { fill: #FFF; stroke: #000; stroke-width: 1.5; }
+      .box-added  { fill: #E6E6E6; stroke: #000; stroke-width: 1.5; }
+      .box-synth  { fill: #FFF; stroke: #000; stroke-width: 2.5; }
+      .band-added { fill: #E6E6E6; stroke: none; }
+      .frame      { fill: none; stroke: #000; stroke-width: 1.5; }
+      .rule       { stroke: #000; stroke-width: 1; }
+      .line       { stroke: #000; stroke-width: 1.5; fill: none; }
+      .arrow      { stroke: #000; stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    ]]></style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" markerUnits="userSpaceOnUse" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#000"/>
+    </marker>
+  </defs>
+
+  <rect width="100%" height="100%" fill="#FFF"/>
+
+  <!-- column headers -->
+  <g id="column-headers">
+    <text class="head" x="270" y="30">Model version, in build order</text>
+    <text class="head" x="800" y="30">Question and experiment</text>
+  </g>
+
+  <!-- version A -->
+  <g id="version-a">
+    <rect class="box-base" x="10" y="44" width="520" height="82" rx="3"/>
+    <text class="label" x="270" y="71">A  Base: built on Mustillo (2026)</text>
+    <text class="detail" x="270" y="93">After Laver &amp; Sergenti (2012), Ch. 9: policy distance against leader valence.</text>
+    <text class="detail" x="270" y="113">Parties follow five rules, are born and die.</text>
+    <rect class="box-base" x="580" y="44" width="440" height="82" rx="3"/>
+    <text class="label" x="800" y="71">Check · Experiment 0</text>
+    <text class="detail" x="800" y="93">Reproduce book results.</text>
+    <text class="detail" x="800" y="113">Measure: noise between runs.</text>
+    <path class="arrow" d="M530,85 L580,85"/>
+  </g>
+
+  <!-- version B -->
+  <g id="version-b">
+    <path class="arrow" d="M270,126 L270,152"/>
+    <rect class="box-base" x="10" y="152" width="520" height="82" rx="3"/>
+    <text class="label" x="270" y="179">B  + Newness bonus</text>
+    <text class="detail" x="270" y="201">New parties get extra appeal at birth;</text>
+    <text class="detail" x="270" y="221">it fades with every election they survive.</text>
+    <rect class="box-base" x="580" y="152" width="440" height="82" rx="3"/>
+    <text class="label" x="800" y="179">Q1 · Experiment 1</text>
+    <text class="detail" x="800" y="201">One-off replacement or a repeating cycle?</text>
+    <text class="detail" x="800" y="221">Measure: Type A volatility, elections 303–332.</text>
+    <path class="arrow" d="M530,193 L580,193"/>
+  </g>
+
+  <!-- version C -->
+  <g id="version-c">
+    <path class="arrow" d="M270,234 L270,260"/>
+    <rect class="box-added" x="10" y="260" width="520" height="82" rx="3"/>
+    <text class="label" x="270" y="287">C  + One-off shock</text>
+    <text class="detail" x="270" y="309">Two voter camps merge into one, and the</text>
+    <text class="detail" x="270" y="329">parties at the vanished pole are removed.</text>
+    <rect class="box-base" x="580" y="260" width="440" height="82" rx="3"/>
+    <text class="label" x="800" y="287">Q1 · Experiment 2</text>
+    <text class="detail" x="800" y="309">Does the cycle come from the shock, newness or both?</text>
+    <text class="detail" x="800" y="329">Measure: Type A volatility, elections 303–332.</text>
+    <path class="arrow" d="M530,301 L580,301"/>
+  </g>
+
+  <!-- version D -->
+  <g id="version-d">
+    <path class="arrow" d="M270,342 L270,368"/>
+    <rect class="box-added" x="10" y="368" width="520" height="82" rx="3"/>
+    <text class="label" x="270" y="395">D  + Veteran appeal</text>
+    <text class="detail" x="270" y="417">A second appeal with its own fading speed,</text>
+    <text class="detail" x="270" y="437">held by new or by existing parties.</text>
+    <rect class="box-base" x="580" y="368" width="440" height="82" rx="3"/>
+    <text class="label" x="800" y="395">Q2 · Experiment 3</text>
+    <text class="detail" x="800" y="417">Veterans: a brake on the cycle or its fuel?</text>
+    <text class="detail" x="800" y="437">Measure: Type A volatility, elections 303–332.</text>
+    <path class="arrow" d="M530,409 L580,409"/>
+  </g>
+
+  <!-- version E -->
+  <g id="version-e">
+    <path class="arrow" d="M270,450 L270,476"/>
+    <rect class="box-added" x="10" y="476" width="520" height="82" rx="3"/>
+    <text class="label" x="270" y="503">E  + Sponsors</text>
+    <text class="detail" x="270" y="525">A few sponsors, each backing one party.</text>
+    <text class="detail" x="270" y="545">State funding above a vote bar.</text>
+    <rect class="box-base" x="580" y="476" width="440" height="82" rx="3"/>
+    <text class="label" x="800" y="503">Q3 · Experiment 4</text>
+    <text class="detail" x="800" y="525">Does party money speed up the cycle?</text>
+    <text class="detail" x="800" y="545">Measure: Type A volatility, with and without.</text>
+    <path class="arrow" d="M530,517 L580,517"/>
+  </g>
+
+  <!-- version F -->
+  <g id="version-f">
+    <path class="arrow" d="M270,558 L270,584"/>
+    <rect class="box-added" x="10" y="584" width="520" height="82" rx="3"/>
+    <text class="label" x="270" y="611">F  + Rootedness</text>
+    <text class="detail" x="270" y="633">An appeal that grows slowly</text>
+    <text class="detail" x="270" y="653">with each election survived.</text>
+  </g>
+
+  <!-- Q4 regime map, served by version F -->
+  <g id="synthesis-q4">
+    <path class="arrow" d="M270,666 L270,692"/>
+    <text class="annotation" x="282" y="684">all switches</text>
+    <rect class="box-synth" x="10" y="692" width="1010" height="82" rx="3"/>
+    <text class="label" x="515" y="719">Q4 · Experiment 5: regime map, with rootedness on and off</text>
+    <text class="detail" x="515" y="741">Consolidation, repeated replacement or one-party dominance, and how robust each is.</text>
+    <text class="detail" x="515" y="761">Measure: shares of runs in each regime.</text>
+  </g>
+
+</svg>

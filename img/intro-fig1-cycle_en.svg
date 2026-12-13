@@ -1,0 +1,81 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<!-- Introduction, Figure 1: one election in version A (white) and the planned additions (gray). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="404" viewBox="0 0 1240 404">
+  <defs>
+    <style type="text/css"><![CDATA[
+      .label          { font: bold 18px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .detail         { font: 16px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .detail-planned { font: italic 16px 'Times New Roman', Times, serif; text-anchor: middle; }
+      .step           { fill: #FFF; stroke: #000; stroke-width: 1.5; }
+      .planned        { fill: #E6E6E6; stroke: #555; stroke-width: 1.5; stroke-dasharray: 8,5; }
+      .flow           { fill: none; stroke: #000; stroke-width: 2; marker-end: url(#arrow-black); }
+      .planned-flow   { fill: none; stroke: #555; stroke-width: 2; stroke-dasharray: 8,5; marker-end: url(#arrow-gray); }
+    ]]></style>
+    <marker id="arrow-black" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#000"/>
+    </marker>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#555"/>
+    </marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#FFF"/>
+
+  <!-- ===== Version A: the loop of one election (white boxes) ===== -->
+  <g id="B1">
+    <rect class="step" x="390" y="10" width="380" height="104" rx="4"/>
+    <text class="label" x="580" y="36">Parties move</text>
+    <text class="detail" x="580" y="60">during the campaign, each by its rule:</text>
+    <text class="detail" x="580" y="82">hunter, sticker, aggregator,</text>
+    <text class="detail" x="580" y="104">predator or explorer</text>
+  </g>
+  <g id="B2">
+    <rect class="step" x="390" y="150" width="380" height="104" rx="4"/>
+    <text class="label" x="580" y="187">Voters choose a party</text>
+    <text class="detail" x="580" y="211">close to their own views</text>
+    <text class="detail" x="580" y="233">and with an appealing leader</text>
+  </g>
+  <g id="B3">
+    <rect class="step" x="390" y="290" width="380" height="104" rx="4"/>
+    <text class="label" x="580" y="327">Weak parties die</text>
+    <text class="detail" x="580" y="351">fitness (smoothed vote share)</text>
+    <text class="detail" x="580" y="373">below the survival threshold</text>
+  </g>
+  <g id="B4">
+    <rect class="step" x="850" y="290" width="380" height="104" rx="4"/>
+    <text class="label" x="1040" y="327">Dissatisfaction builds up</text>
+    <text class="detail" x="1040" y="351">among voters who are far</text>
+    <text class="detail" x="1040" y="373">from every party</text>
+  </g>
+  <g id="B5">
+    <rect class="step" x="850" y="10" width="380" height="104" rx="4"/>
+    <text class="label" x="1040" y="47">A new party appears</text>
+    <text class="detail" x="1040" y="71">among dissatisfied voters,</text>
+    <text class="detail" x="1040" y="93">with a random rule and leader</text>
+  </g>
+
+  <!-- ===== Planned versions B to F (gray dashed boxes) ===== -->
+  <g id="G1">
+    <rect class="planned" x="10" y="60" width="340" height="84" rx="4"/>
+    <text class="label" x="180" y="87">Later versions: more appeal</text>
+    <text class="detail-planned" x="180" y="111">newness (B), veterans (D),</text>
+    <text class="detail-planned" x="180" y="133">sponsors (E), rootedness (F)</text>
+  </g>
+  <g id="G2">
+    <rect class="planned" x="10" y="230" width="340" height="104" rx="4"/>
+    <text class="label" x="180" y="256">Planned: shock (C)</text>
+    <text class="detail-planned" x="180" y="280">the two voter camps merge;</text>
+    <text class="detail-planned" x="180" y="302">parties at the vanished pole</text>
+    <text class="detail-planned" x="180" y="324">are removed</text>
+  </g>
+
+  <!-- ===== Arrows, drawn last; each ends on a box border ===== -->
+  <g id="arrows">
+    <path class="flow" d="M 580,114 L 580,150"/> <!-- B1 to B2 -->
+    <path class="flow" d="M 580,254 L 580,290"/> <!-- B2 to B3 -->
+    <path class="flow" d="M 770,342 L 850,342"/> <!-- B3 to B4 -->
+    <path class="flow" d="M 1040,290 L 1040,114"/> <!-- B4 to B5 -->
+    <path class="flow" d="M 850,62 L 770,62"/> <!-- B5 to B1 -->
+    <path class="planned-flow" d="M 350,102 L 370,102 L 370,180 L 390,180"/> <!-- G1 to B2 -->
+    <path class="planned-flow" d="M 350,282 L 370,282 L 370,224 L 390,224"/> <!-- G2 to B2 -->
+  </g>
+</svg>
